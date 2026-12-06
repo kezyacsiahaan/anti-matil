@@ -623,3 +623,67 @@ def compute_peer_review_summary(data: dict[str, Any]) -> list[dict[str, Any]]:
 
     recap.sort(key=lambda r: (r["final_score"] is not None, r["final_score"] or 0.0), reverse=True)
     return recap
+
+# ==========================================================
+# TEAM FAIRNESS INDEX
+# ==========================================================
+
+def calculate_fairness_index(data: dict[str, Any]) -> float | None:
+    """
+    Mengukur pemerataan beban kerja aktif anggota kelompok
+    menggunakan Jain's Fairness Index.
+    """
+    members = data.get("members", [])
+    tasks = data.get("tasks", [])
+
+    if not members:
+        return None
+
+    workload_ratios = []
+
+    for member in members:
+        capacity = max(
+            float(member.get("weekly_capacity", 10.0)), 0.5
+        )
+
+        active_tasks = [
+            task for task in tasks
+            if task.get("pic") == member["name"]
+            and task.get("status") != "Done"
+        ]
+
+        workload = sum(
+            calc_task_score(task)
+            for task in active_tasks
+        )
+
+        ratio = workload / capacity
+        workload_ratios.append(ratio)
+
+    total_ratio = sum(workload_ratios)
+    squared_sum = sum(
+        ratio ** 2 for ratio in workload_ratios
+    )
+
+    if squared_sum == 0:
+        return None
+
+    fairness_index = (
+        total_ratio ** 2
+        / (len(workload_ratios) * squared_sum)
+    ) * 100
+
+    return round(fairness_index, 2)
+
+
+def get_fairness_status(score: float | None) -> str:
+    """Mengategorikan hasil Team Fairness Index."""
+
+    if score is None:
+        return "No Active Workload"
+    elif score >= 90:
+        return "Well Balanced"
+    elif score >= 70:
+        return "Needs Improvement"
+    else:
+        return "High Imbalance"
