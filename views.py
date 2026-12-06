@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,27 @@ from logic import (
 )
 from storage import DAYS, DIFFICULTY_WEIGHTS, STATUS_OPTIONS, TIMETABLE_HOURS
 
-TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+BASE_DIR = Path(__file__).resolve().parent
+TEMPLATES_DIR = BASE_DIR / "templates"
+STATIC_DIR = BASE_DIR / "static"
+LOGO_EXTENSIONS = {".svg", ".png", ".webp", ".jpg", ".jpeg"}
+LOGO_CANDIDATES = ("logo.svg", "logo.png", "logo.webp", "logo.jpg", "logo.jpeg")
+
+
+def find_custom_logo_url() -> str | None:
+    """Mendeteksi otomatis file logo kustom di folder static/ (misal logo.png atau *logo*.png)."""
+    for filename in LOGO_CANDIDATES:
+        if (STATIC_DIR / filename).is_file():
+            return f"/static/{quote(filename)}"
+    if STATIC_DIR.is_dir():
+        for path in sorted(STATIC_DIR.iterdir()):
+            if (
+                path.is_file()
+                and path.suffix.lower() in LOGO_EXTENSIONS
+                and "logo" in path.name.lower()
+            ):
+                return f"/static/{quote(path.name)}"
+    return None
 
 
 def esc(value: Any) -> str:
@@ -53,6 +74,7 @@ def render_template(filename: str, **context: Any) -> str:
 
 # --- INLINE SVG ICONS (ringan, tanpa library eksternal) ---
 ICON_DASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>'
+ICON_TEAM = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
 ICON_TRACKER = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
 ICON_CAL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
 ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>'
@@ -64,14 +86,64 @@ ICON_BOLT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke=
 ICON_TRASH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>'
 
 
+def build_mascot_context(data: dict[str, Any] | None) -> tuple[str, str, str]:
+    """Menyiapkan mood, sapaan, dan daftar tips kontekstual untuk maskot kucing Milo."""
+    if not data:
+        tips = ["Meow~ Klik aku buat elus atau cek tips tim!"]
+        return "mood-ok", tips[0], json.dumps(tips, ensure_ascii=False)
+
+    analysis = compute_member_workloads(data)
+    s = analysis["summary"]
+    rec = suggest_redistribution(data)
+    sched = compute_schedule_analysis(data)
+
+    tips: list[str] = []
+    mood_cls = "mood-ok"
+
+    if not analysis["members"]:
+        greeting = "Meow~ Yuk tambah anggota dulu di tab Tim!"
+        tips.append(greeting)
+    elif rec:
+        mood_cls = "mood-warn"
+        greeting = f"Meow! {rec['from_member']} lagi overload ({rec['from_cap_before']:.0f}%). Pindahin 1 tugas ke {rec['to_member']} yuk!"
+        tips.append(greeting)
+    elif s["overload_count"] > 0:
+        mood_cls = "mood-warn"
+        greeting = f"Ada {s['overload_count']} anggota overload nih, cek Dashboard ya!"
+        tips.append(greeting)
+    elif s["total_tasks"] > 0 and s["done_count"] == s["total_tasks"]:
+        greeting = "Purr~ Semua tugas tim sudah 100% selesai! Keren banget!"
+        tips.append(greeting)
+    else:
+        greeting = f"Purr~ Beban tim seimbang! Progres sekarang {s['progress_pct']:.0f}%."
+        tips.append(greeting)
+
+    if sched["best_windows"]:
+        w = sched["best_windows"][0]
+        label = "semua free" if w["is_all_free"] else f"{w['free_count']}/{w['total']} free"
+        tips.append(
+            f"Rapat yuk hari {w['day']} jam {w['start_hour']:02d}.00–{w['end_hour']:02d}.00 ({label})!"
+        )
+
+    if s["total_tasks"] > 0:
+        tips.append(
+            f"Total ada {s['total_tasks']} tugas ({s['done_count']} Done, {s['in_progress_count']} Jalan)."
+        )
+    tips.append("Klik aku kapan aja kalau butuh semangat ngerjain proyek!")
+
+    return mood_cls, greeting, json.dumps(tips, ensure_ascii=False)
+
+
 def render_layout(
     active_tab: str,
     title: str,
     content_html: str,
     flash: tuple[str, str] | None = None,
+    data: dict[str, Any] | None = None,
 ) -> str:
     tabs = [
         ("dashboard", "/", "Dashboard", ICON_DASH),
+        ("tim", "/tim", "Tim", ICON_TEAM),
         ("tracker", "/tracker", "Tracker", ICON_TRACKER),
         ("jadwal", "/jadwal", "Jadwal", ICON_CAL),
         ("review", "/review", "Peer Review", ICON_STAR),
@@ -87,15 +159,140 @@ def render_layout(
         cls = f"flash-{kind}" if kind in {"success", "warning", "danger", "info"} else "flash-info"
         flash_html = f'<div class="flash {cls}">{ICON_SPARK}<span>{esc(message)}</span></div>'
 
+    logo_url = find_custom_logo_url()
+    if logo_url:
+        brand_html = f'<img class="brand-wordmark" src="{esc(logo_url)}" alt="ANTI MATIL">'
+        favicon_html = f'<link rel="icon" href="{esc(logo_url)}">'
+    else:
+        brand_html = """
+        <div class="brand-logo">AM</div>
+        <div>
+          <div class="brand-title">ANTI MATIL</div>
+          <div class="brand-sub">Workload &amp; Schedule Balancer</div>
+        </div>
+        """
+        favicon_html = ""
+
+    mascot_mood_cls, mascot_greeting, mascot_tips_json = build_mascot_context(data)
+
     next_path = "/" if active_tab == "dashboard" else f"/{active_tab}"
     return render_template(
         "layout.html",
         title=esc(title),
+        favicon_html=favicon_html,
+        brand_html=brand_html,
         nav_links=nav_links,
         next_path=esc(next_path),
         flash_html=flash_html,
         content_html=content_html,
+        mascot_mood_cls=mascot_mood_cls,
+        mascot_greeting=esc(mascot_greeting),
+        mascot_tips_json=esc(mascot_tips_json),
     )
+
+
+def render_team_page(
+    data: dict[str, Any],
+    flash: tuple[str, str] | None = None,
+) -> str:
+    analysis = compute_member_workloads(data)
+    member_stats = analysis["members"]
+    members = data.get("members", [])
+    busy_blocks = data.get("busy_blocks", [])
+    stats_by_name = {m["name"]: m for m in member_stats}
+    member_color = {m["name"]: f"mc-{idx % 6}" for idx, m in enumerate(members)}
+
+    total_capacity = sum(float(m.get("weekly_capacity", 0)) for m in members)
+
+    cards_html = ""
+    for m in members:
+        name = m["name"]
+        st = stats_by_name.get(
+            name,
+            {
+                "task_count": 0,
+                "done_count": 0,
+                "total_hours": 0.0,
+                "total_score": 0.0,
+                "capacity_pct": 0.0,
+                "status": "Seimbang",
+                "status_class": "badge-success",
+            },
+        )
+        av_cls = member_color.get(name, "mc-0")
+        cap_w = min(100.0, float(st["capacity_pct"]))
+        cap_fill = (
+            "fill-ink"
+            if st["capacity_pct"] > 100.0
+            else ("fill-bay" if st["capacity_pct"] >= 80.0 else "fill-sage")
+        )
+        busy_hours = sum(
+            max(0, int(b["end_hour"]) - int(b["start_hour"]))
+            for b in busy_blocks
+            if b.get("member") == name
+        )
+
+        cards_html += f"""
+        <article class="profile-card">
+          <div class="profile-head">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div class="avatar avatar-lg {av_cls}">{esc(member_initials(name))}</div>
+              <div>
+                <div style="font-size:18px; font-weight:800;">{esc(name)}</div>
+                <span class="badge {st['status_class']}" style="margin-top:4px;">{esc(st['status'])}</span>
+              </div>
+            </div>
+            <form method="POST" action="/members/delete" style="margin:0;" onsubmit="return confirm('Hapus anggota {esc(name)} beserta tugas &amp; jadwalnya?')">
+              <input type="hidden" name="member_id" value="{esc(m['id'])}">
+              <input type="hidden" name="next" value="/tim">
+              <button type="submit" class="btn-icon" title="Hapus anggota">{ICON_TRASH}</button>
+            </form>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; font-weight:800;">
+            <span style="color:var(--ink-muted);">Beban Terpakai</span>
+            <span>{fmt_num(st['total_score'])} / {fmt_num(m['weekly_capacity'])} ({st['capacity_pct']:.0f}%)</span>
+          </div>
+          <div class="progress-track" style="height:11px;">
+            <div class="progress-fill {cap_fill}" style="width:{cap_w:.1f}%"></div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:7px;">
+            <span class="badge badge-paper">{st['task_count']} tugas ({st['done_count']} Done)</span>
+            <span class="badge badge-info">{fmt_num(st['total_hours'])} jam tugas</span>
+            <span class="badge badge-paper">{busy_hours} jam sibuk</span>
+          </div>
+
+          <form method="POST" action="/members/update" class="team-cap-form">
+            <input type="hidden" name="member_id" value="{esc(m['id'])}">
+            <input type="hidden" name="next" value="/tim">
+            <label for="cap_{esc(m['id'])}" style="margin:0; white-space:nowrap;">Kapasitas</label>
+            <input type="number" id="cap_{esc(m['id'])}" name="weekly_capacity" value="{fmt_num(m['weekly_capacity'])}" min="1" max="80" step="0.5" required>
+            <span style="font-size:12px; font-weight:700; color:var(--ink-muted);">jam/mg</span>
+            <button type="submit" class="btn btn-outline btn-sm">Simpan</button>
+          </form>
+
+          <div class="task-foot">
+            <a href="/tracker?status=ALL&pic={quote(name)}" class="btn btn-outline btn-xs">{ICON_TRACKER} Tugas {esc(name)}</a>
+            <a href="/jadwal?member={quote(name)}" class="btn btn-sky btn-xs">{ICON_CAL} Jadwal {esc(name)}</a>
+          </div>
+        </article>
+        """
+
+    team_cards_html = (
+        f'<div class="grid-cards">{cards_html}</div>'
+        if members
+        else '<div class="card"><div class="empty-state">Belum ada anggota. Tambahkan anggota pertama lewat form di atas atau klik <strong>Demo</strong>.</div></div>'
+    )
+
+    content = render_template(
+        "tim.html",
+        icon_team=ICON_TEAM,
+        member_count=len(members),
+        total_capacity=fmt_num(total_capacity),
+        team_cards_html=team_cards_html,
+    )
+    return render_layout("tim", "Anggota Tim", content, flash, data=data)
 
 
 def render_dashboard_page(
@@ -248,7 +445,7 @@ def render_dashboard_page(
         banner_html=banner_html,
         wl_html=wl_html,
     )
-    return render_layout("dashboard", "Dashboard", content, flash)
+    return render_layout("dashboard", "Dashboard", content, flash, data=data)
 
 
 def render_tracker_page(
@@ -334,28 +531,7 @@ def render_tracker_page(
         </form>
         """
     else:
-        add_task_html = '<div class="empty-state">Tambahkan anggota di bawah terlebih dahulu.</div>'
-
-    member_pills_html = ""
-    for m in members:
-        st = stats_by_name.get(m["name"], {"total_score": 0, "capacity_pct": 0})
-        av_cls = member_color.get(m["name"], "mc-0")
-        member_pills_html += f"""
-        <div class="member-pill-card">
-          <div class="avatar {av_cls}" style="width:28px; height:28px; font-size:11px;">{esc(member_initials(m['name']))}</div>
-          <span>{esc(m['name'])}</span>
-          <span class="badge {'badge-warning' if st['capacity_pct'] > 100 else 'badge-paper'}" style="padding:2px 7px; font-size:10.5px;">{fmt_num(st['total_score'])} pts</span>
-          <form method="POST" action="/members/update" style="display:inline-flex; gap:4px; align-items:center; margin:0;">
-            <input type="hidden" name="member_id" value="{esc(m['id'])}">
-            <input type="number" name="weekly_capacity" value="{fmt_num(m['weekly_capacity'])}" min="1" max="80" step="0.5" title="Kapasitas jam/minggu" required>
-            <button type="submit" class="btn btn-outline btn-xs">j</button>
-          </form>
-          <form method="POST" action="/members/delete" style="margin:0;" onsubmit="return confirm('Hapus {esc(m['name'])}?')">
-            <input type="hidden" name="member_id" value="{esc(m['id'])}">
-            <button type="submit" class="btn-icon" title="Hapus anggota" style="width:24px; height:24px;">&times;</button>
-          </form>
-        </div>
-        """
+        add_task_html = '<div class="empty-state">Belum ada anggota tim. Tambahkan dulu di halaman <a href="/tim"><strong>Tim</strong></a>.</div>'
 
     filtered_tasks = tasks
     if status_filter in STATUS_OPTIONS:
@@ -473,14 +649,14 @@ def render_tracker_page(
         task_count=len(tasks),
         member_count=len(members),
         ab_html=ab_html,
+        icon_team=ICON_TEAM,
         icon_tracker=ICON_TRACKER,
         add_task_html=add_task_html,
-        member_pills_html=member_pills_html or '<span style="color:var(--ink-muted); font-size:13px;">Belum ada anggota.</span>',
         status_pills=status_pills,
         pic_pills=pic_pills,
         grid_tasks_html=grid_tasks_html,
     )
-    return render_layout("tracker", "Tracker", content, flash)
+    return render_layout("tracker", "Tracker", content, flash, data=data)
 
 
 def render_schedule_page(
@@ -494,9 +670,9 @@ def render_schedule_page(
     if not members:
         content = """
         <div class="page-head"><h1>Banding Jadwal</h1></div>
-        <div class="card"><div class="empty-state">Tambahkan anggota di <a href="/tracker"><strong>Tracker</strong></a> terlebih dahulu.</div></div>
+        <div class="card"><div class="empty-state">Tambahkan anggota di <a href="/tim"><strong>Tim</strong></a> terlebih dahulu.</div></div>
         """
-        return render_layout("jadwal", "Banding Jadwal", content, flash)
+        return render_layout("jadwal", "Banding Jadwal", content, flash, data=data)
 
     view_mode = selected_member if selected_member in members else "ALL"
     member_color_cls = {name: f"mc-{idx % 6}" for idx, name in enumerate(members)}
@@ -719,7 +895,7 @@ def render_schedule_page(
         block_items=block_items,
         more_note=more_note,
     )
-    return render_layout("jadwal", "Banding Jadwal", content, flash)
+    return render_layout("jadwal", "Banding Jadwal", content, flash, data=data)
 
 
 def render_review_page(
@@ -797,7 +973,7 @@ def render_review_page(
     profiles_html = (
         f'<div class="grid-cards" style="margin-bottom:26px;">{profile_cards}</div>'
         if recap
-        else '<div class="card"><div class="empty-state">Tambahkan anggota di Tracker terlebih dahulu.</div></div>'
+        else '<div class="card"><div class="empty-state">Tambahkan anggota di <a href="/tim"><strong>Tim</strong></a> terlebih dahulu.</div></div>'
     )
 
     def star_widget(field_name: str, label: str, default_val: int = 4) -> str:
@@ -877,4 +1053,4 @@ def render_review_page(
         review_count=len(reviews),
         feed_box=feed_html or '<div class="empty-state">Belum ada review masuk.</div>',
     )
-    return render_layout("review", "Peer Review", content, flash)
+    return render_layout("review", "Peer Review", content, flash, data=data)

@@ -11,7 +11,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit, urlunsplit
 
 from logic import calc_task_score, execute_auto_balance, toggle_member_hour
 from storage import (
@@ -29,6 +29,7 @@ from views import (
     render_dashboard_page,
     render_review_page,
     render_schedule_page,
+    render_team_page,
     render_tracker_page,
 )
 
@@ -111,7 +112,8 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
         return values[0].strip() if values else default
 
     def _send_static(self, rel_path: str) -> None:
-        candidate = (STATIC_DIR / rel_path).resolve()
+        decoded_rel = unquote(rel_path)
+        candidate = (STATIC_DIR / decoded_rel).resolve()
         try:
             candidate.relative_to(STATIC_DIR.resolve())
         except ValueError:
@@ -153,6 +155,8 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
 
         if path == "/":
             self._send_html(render_dashboard_page(data, flash=flash))
+        elif path == "/tim":
+            self._send_html(render_team_page(data, flash=flash))
         elif path == "/tracker":
             status_filter = query.get("status", ["ALL"])[0]
             pic_filter = query.get("pic", ["ALL"])[0]
@@ -189,22 +193,24 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
             if path == "/members/add":
                 name = self._first(form, "name")
                 capacity = parse_float(self._first(form, "weekly_capacity"), 10.0, 1.0, 80.0)
+                next_url = safe_redirect_target(self._first(form, "next"), "/tim")
                 if not name:
-                    self._redirect("/tracker", "Nama anggota tidak boleh kosong.", "danger")
+                    self._redirect(next_url, "Nama anggota tidak boleh kosong.", "danger")
                     return
                 if any(m["name"].lower() == name.lower() for m in data["members"]):
-                    self._redirect("/tracker", f"Anggota '{name}' sudah terdaftar.", "warning")
+                    self._redirect(next_url, f"Anggota '{name}' sudah terdaftar.", "warning")
                     return
                 data["members"].append(
                     {"id": new_id("m"), "name": name, "weekly_capacity": capacity}
                 )
                 save_data(data)
-                self._redirect("/tracker", f"Anggota '{name}' (kapasitas {capacity} jam/mg) ditambahkan.")
+                self._redirect(next_url, f"Anggota '{name}' (kapasitas {capacity} jam/mg) ditambahkan.")
                 return
 
             if path == "/members/update":
                 member_id = self._first(form, "member_id")
                 capacity = parse_float(self._first(form, "weekly_capacity"), 10.0, 1.0, 80.0)
+                next_url = safe_redirect_target(self._first(form, "next"), "/tim")
                 updated_name = None
                 for m in data["members"]:
                     if m["id"] == member_id:
@@ -213,16 +219,17 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
                         break
                 if updated_name:
                     save_data(data)
-                    self._redirect("/tracker", f"Kapasitas {updated_name} diperbarui menjadi {capacity} jam/mg.")
+                    self._redirect(next_url, f"Kapasitas {updated_name} diperbarui menjadi {capacity} jam/mg.")
                 else:
-                    self._redirect("/tracker", "Anggota tidak ditemukan.", "danger")
+                    self._redirect(next_url, "Anggota tidak ditemukan.", "danger")
                 return
 
             if path == "/members/delete":
                 member_id = self._first(form, "member_id")
+                next_url = safe_redirect_target(self._first(form, "next"), "/tim")
                 target = next((m for m in data["members"] if m["id"] == member_id), None)
                 if not target:
-                    self._redirect("/tracker", "Anggota tidak ditemukan.", "danger")
+                    self._redirect(next_url, "Anggota tidak ditemukan.", "danger")
                     return
                 name = target["name"]
                 data["members"] = [m for m in data["members"] if m["id"] != member_id]
@@ -235,7 +242,7 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
                     if r.get("reviewer") != name and r.get("reviewee") != name
                 ]
                 save_data(data)
-                self._redirect("/tracker", f"Anggota '{name}' dan data terkait berhasil dihapus.", "warning")
+                self._redirect(next_url, f"Anggota '{name}' dan data terkait berhasil dihapus.", "warning")
                 return
 
             # --- TRACKER TUGAS ---
