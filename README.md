@@ -34,8 +34,10 @@ Lalu buka browser dan akses:
 
 ## Struktur File
 
-- `app.py` — HTTP server (`http.server`) dan routing GET/POST.
+- `app.py` — HTTP server (`http.server`), routing GET/POST, dan static file serving.
 - `storage.py` — Penyimpanan data persisten ke file lokal `data.json` + data demo awal.
-- `logic.py` — Logika perhitungan skor beban, kapasitas, redistribusi/auto-balance, matriks jadwal, dan peer review.
-- `views.py` — Template HTML dan CSS internal untuk seluruh halaman.
+- `logic.py` — Logika perhitungan skor beban, kapasitas, redistribusi/auto-balance, timetable mingguan, dan peer review.
+- `views.py` — Renderer template HTML dari folder `templates/`.
+- `templates/` — File HTML (`layout.html`, `dashboard.html`, `tracker.html`, `jadwal.html`, `review.html`).
+- `static/style.css` — Stylesheet editorial-playful dan animasi Pure CSS.
 - `data.json` — File penyimpanan data JSON (otomatis dibuat saat pertama kali dijalankan).

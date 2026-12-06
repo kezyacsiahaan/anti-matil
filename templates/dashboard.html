@@ -1,0 +1,110 @@
+<section class="hero">
+  <div>
+    <div class="hero-tag">{{icon_spark}} Group Project Balancer</div>
+    <h1>Kerja Kelompok Adil, Tanpa Beban Jomplang.</h1>
+    <p class="hero-sub">Hitung skor berbobot (jam &times; kesulitan), rapikan pembagian tugas, dan temukan jam rapat kosong bersama.</p>
+    <div class="hero-actions">
+      <a href="/tracker" class="btn">{{icon_tracker}} Kelola Tugas</a>
+      <a href="/jadwal" class="btn btn-sky">{{icon_cal}} Cek Jadwal Free</a>
+    </div>
+  </div>
+  <div class="hero-art">
+    <svg class="hero-svg" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path class="svg-blob-a" d="M248 34C284 48 308 88 298 130C288 172 246 198 198 198C150 198 94 184 74 146C54 108 78 52 122 34C166 16 212 20 248 34Z" fill="#D7D4B1"/>
+      <circle class="svg-blob-b" cx="84" cy="56" r="28" fill="#D8EBF9"/>
+      <circle class="svg-blob-c" cx="272" cy="166" r="22" fill="#FCE6B7"/>
+
+      <g class="svg-float">
+        <rect x="122" y="176" width="76" height="14" rx="7" fill="#513229"/>
+        <rect x="154" y="64" width="12" height="114" rx="6" fill="#513229"/>
+        <circle cx="160" cy="64" r="10" fill="#FCE6B7" stroke="#513229" stroke-width="3.5"/>
+
+        <g class="svg-tilt">
+          <line x1="78" y1="74" x2="242" y2="74" stroke="#513229" stroke-width="4.5" stroke-linecap="round"/>
+
+          <line x1="88" y1="76" x2="66" y2="122" stroke="#513229" stroke-width="2.5"/>
+          <line x1="88" y1="76" x2="110" y2="122" stroke="#513229" stroke-width="2.5"/>
+          <path d="M56 122H120C118 136 105 144 88 144C71 144 58 136 56 122Z" fill="#D8EBF9" stroke="#513229" stroke-width="3"/>
+          <rect x="70" y="102" width="36" height="18" rx="6" fill="#FAF8EE" stroke="#513229" stroke-width="2.5"/>
+          <line x1="78" y1="111" x2="98" y2="111" stroke="#513229" stroke-width="2.5" stroke-linecap="round"/>
+
+          <line x1="232" y1="76" x2="210" y2="122" stroke="#513229" stroke-width="2.5"/>
+          <line x1="232" y1="76" x2="254" y2="122" stroke="#513229" stroke-width="2.5"/>
+          <path d="M200 122H264C262 136 249 144 232 144C215 144 202 136 200 122Z" fill="#FCE6B7" stroke="#513229" stroke-width="3"/>
+          <rect x="214" y="100" width="36" height="20" rx="6" fill="#FAF8EE" stroke="#513229" stroke-width="2.5"/>
+          <path d="M225 110L230 114L239 105" stroke="#513229" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </g>
+
+      <g class="svg-float-alt">
+        <rect x="212" y="22" width="66" height="26" rx="13" fill="#FAF8EE" stroke="#513229" stroke-width="2.5"/>
+        <circle cx="226" cy="35" r="5" fill="#D7D4B1" stroke="#513229" stroke-width="2"/>
+        <line x1="237" y1="35" x2="266" y2="35" stroke="#513229" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+      <g class="svg-sparkle">
+        <path d="M46 82L49 91L58 94L49 97L46 106L43 97L34 94L43 91L46 82Z" fill="#513229"/>
+      </g>
+      <g class="svg-sparkle-delay">
+        <path d="M286 78L288.5 85L295.5 87.5L288.5 90L286 97L283.5 90L276.5 87.5L283.5 85L286 78Z" fill="#513229"/>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section class="grid-3">
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Progres Tim</span>
+      <div class="kpi-icon">{{icon_check}}</div>
+    </div>
+    <div class="kpi-big">{{progress_pct}}%</div>
+    <div class="progress-track" style="height:10px;">
+      <div class="progress-fill fill-ink" style="width:{{done_w}}%"></div>
+      <div class="progress-fill fill-sky" style="width:{{prog_w}}%"></div>
+      <div class="progress-fill fill-soft" style="width:{{todo_w}}%"></div>
+    </div>
+    <div class="kpi-foot">
+      <span class="badge badge-paper">{{done_count}}/{{total_tasks}} Done</span>
+      <span class="badge badge-info">{{in_progress_count}} Jalan</span>
+    </div>
+  </div>
+
+  <div class="kpi-card {{bal_card_cls}}">
+    <div class="kpi-top">
+      <span class="kpi-label">Status Keseimbangan</span>
+      <div class="kpi-icon">{{icon_scale}}</div>
+    </div>
+    <div class="kpi-big">{{bal_big}}</div>
+    <div class="kpi-foot">
+      <span class="badge badge-paper">{{total_hours}}j &rarr; {{total_score}} pts</span>
+      {{bal_pill}}
+    </div>
+  </div>
+
+  <a href="/jadwal" class="kpi-card is-sky" style="color:var(--ink);">
+    <div class="kpi-top">
+      <span class="kpi-label">Slot Rapat Terdekat</span>
+      <div class="kpi-icon">{{icon_cal}}</div>
+    </div>
+    <div class="kpi-big is-slot">{{slot_main}}</div>
+    <div class="kpi-foot">
+      {{slot_pill}}
+      {{slot_extra}}
+    </div>
+  </a>
+</section>
+
+{{banner_html}}
+
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">{{icon_scale}} Jam vs Skor Beban &amp; Kapasitas</h2>
+    <div class="legend">
+      <span><span class="legend-dot" style="background:var(--sky);"></span>Estimasi Jam</span>
+      <span><span class="legend-dot" style="background:var(--ink);"></span>Skor (Jam &times; Bobot)</span>
+      <span><span class="legend-dot" style="background:var(--sage);"></span>Kapasitas Aman</span>
+      <span><span class="legend-dot" style="background:var(--bay);"></span>Mendekati / Overload</span>
+    </div>
+  </div>
+  {{wl_html}}
+</section>

@@ -1,0 +1,52 @@
+<div class="page-head">
+  <div>
+    <h1>Banding Jadwal</h1>
+    <div class="sub-pills">
+      <span class="badge badge-paper">Senin&ndash;Sabtu</span>
+      <span class="badge badge-paper">07.00&ndash;18.00</span>
+      <span class="badge badge-warning">Kuning = All Free / Terbaik</span>
+    </div>
+  </div>
+</div>
+
+{{best_html}}
+
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">{{icon_cal}} Tambah Jadwal Sibuk</h2>
+  </div>
+  {{add_block_form}}
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">Timetable Mingguan</h2>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">{{member_legend}}</div>
+  </div>
+
+  <div class="pill-bar">{{mode_pills}}</div>
+
+  <div class="table-wrap">
+    <table class="timetable">
+      <thead>
+        <tr>
+          <th class="time-col">Jam</th>
+          {{day_headers}}
+        </tr>
+      </thead>
+      <tbody>{{tt_rows}}</tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">{{icon_spark}} Jam Rapat Teratas</h2></div>
+    <div class="compact-list">{{win_items}}</div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">Blok Sibuk ({{shown_blocks_count}})</h2></div>
+    <div class="compact-list">{{block_items}}</div>
+    {{more_note}}
+  </div>
+</section>
