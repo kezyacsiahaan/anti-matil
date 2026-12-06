@@ -148,6 +148,8 @@ def render_layout(
         ("tracker", "/tracker", "Tracker", ICON_TRACKER),
         ("jadwal", "/jadwal", "Jadwal", ICON_CAL),
         ("review", "/review", "Peer Review", ICON_STAR),
+        ("activity", "/activity", "Activity Log", ICON_CLOCK),
+
     ]
     nav_links = "\n".join(
         f'<a href="{href}" class="{"active" if key == active_tab else ""}">{icon}<span>{label}</span></a>'
@@ -1067,3 +1069,36 @@ def render_review_page(
         feed_box=feed_html or '<div class="empty-state">Belum ada review masuk.</div>',
     )
     return render_layout("review", "Peer Review", content, flash, data=data)
+
+def render_activity_log_page(data, flash=None):
+    activities = data.get("activity_log", [])
+    
+    rows = ""
+    for item in activities:
+        rows += f"""
+        <div class="card" style="margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;gap:12px;">
+                <strong>{esc(item.get("action", "Activity"))}</strong>
+                <small>{esc(item.get("created_at", ""))}</small>
+            </div>
+            <p>{esc(item.get("description", ""))}</p>
+            <small>Oleh: {esc(item.get("actor", "System"))}</small>
+        </div>
+        """
+    if not rows:
+        rows = '<div class="card">Belum ada aktivitas tercatat.</div>'
+    return render_layout(
+        "activity",
+        "Activity Log",
+        f"""
+        <section class="hero">
+            <div>
+                <h1>Activity Log</h1>
+                <p>Riwayat aktivitas pengerjaan project.</p>
+            </div>
+        </section>
+        {rows}
+        """,
+        flash,
+        data=data,
+    )

@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit, urlunsplit
+from views import render_activity_log_page
 
 from logic import calc_task_score, execute_auto_balance, toggle_member_hour
 from storage import (
@@ -24,6 +25,7 @@ from storage import (
     load_data,
     new_id,
     save_data,
+    add_activity, 
 )
 from views import (
     render_dashboard_page,
@@ -149,6 +151,8 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
         if path.startswith("/static/"):
             self._send_static(path[len("/static/"):])
             return
+        elif path == "/activity":
+            self._send_html(render_activity_log_page(data, flash=flash))
 
         with DATA_LOCK:
             data = load_data()
@@ -274,6 +278,11 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
                     "completed_at": None,
                 }
                 data["tasks"].append(task)
+                add_activity(
+                    data,
+                    "Task Added",
+                    f"Tugas '{title}' diberikan kepada {pic}."
+                    )
                 save_data(data)
                 score = calc_task_score(task)
                 self._redirect(
@@ -293,6 +302,11 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
                     if t["id"] == task_id:
                         t["status"] = new_status
                         t["completed_at"] = date.today().isoformat() if new_status == "Done" else None
+                        add_activity(
+                            data,
+                            "Status Updated",
+                            f"Status tugas '{t['title']}' diubah menjadi {new_status}."
+                        )
                         save_data(data)
                         self._redirect(next_url, f"Status '{t['title']}' diubah menjadi {new_status}.")
                         return
@@ -311,6 +325,11 @@ class AntiMatilHandler(BaseHTTPRequestHandler):
                     if t["id"] == task_id:
                         old_pic = t["pic"]
                         t["pic"] = new_pic
+                        add_activity(
+                            data,
+                            "Task Reassigned",
+                            f"Tugas '{t['title']}' dipindahkan dari {old_pic} ke {new_pic}."
+                        )
                         save_data(data)
                         self._redirect(
                             next_url,
@@ -534,3 +553,4 @@ if __name__ == "__main__":
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
     run_server(host=host, port=port)
+

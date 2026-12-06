@@ -252,6 +252,7 @@ def load_data(path: Path = DATA_FILE) -> dict[str, Any]:
         "tasks": raw.get("tasks", []),
         "busy_blocks": busy_blocks,
         "reviews": raw.get("reviews", []),
+        "activity_log": raw.get("activity_log", []),
     }
     return data
 
@@ -264,3 +265,20 @@ def save_data(data: dict[str, Any], path: Path = DATA_FILE) -> None:
         encoding="utf-8",
     )
     tmp_path.replace(path)
+
+from datetime import datetime
+
+def add_activity(data, action, description, actor="System"):
+    """Menyimpan satu aktivitas ke riwayat project."""
+    data.setdefault("activity_log", [])
+
+    data["activity_log"].insert(0, {
+        "id": new_id("activity"),
+        "actor": actor,
+        "action": action,
+        "description": description,
+        "created_at": datetime.now().strftime("%d-%m-%Y %H:%M")
+    })
+
+    # Batasi agar data tidak terus membesar
+    data["activity_log"] = data["activity_log"][:200]
