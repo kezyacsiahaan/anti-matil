@@ -1,308 +1,496 @@
-import streamlit as st
-import pandas as pd
+"""Server web ringan ANTI MATIL menggunakan Python standard library (http.server)."""
 
-# Konfigurasi halaman
-st.set_page_config(
-    page_title="GroupWork Balance — ANTI MATIL",
-    page_icon="⚖️",
-    layout="wide"
+from __future__ import annotations
+
+import json
+import os
+import threading
+from datetime import date
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+
+from logic import calc_task_score, execute_auto_balance, toggle_member_hour
+from storage import (
+    DAYS,
+    DIFFICULTY_WEIGHTS,
+    STATUS_OPTIONS,
+    TIMETABLE_HOURS,
+    build_demo_data,
+    build_empty_data,
+    load_data,
+    new_id,
+    save_data,
+)
+from views import (
+    render_dashboard_page,
+    render_review_page,
+    render_schedule_page,
+    render_tracker_page,
 )
 
-# Inisialisasi Session State (penyimpanan data sementara)
-if "members" not in st.session_state:
-    st.session_state.members = []
-if "tasks" not in st.session_state:
-    st.session_state.tasks = []
-if "schedules" not in st.session_state:
-    st.session_state.schedules = {}  # {nama: ["Senin Pagi", ...]}
-if "reviews" not in st.session_state:
-    st.session_state.reviews = []
+DATA_LOCK = threading.Lock()
+MIN_HOUR = TIMETABLE_HOURS[0]
+MAX_END_HOUR = TIMETABLE_HOURS[-1] + 1
 
-# Pilihan slot jadwal untuk fitur Banding Jadwal
-HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
-SESI = ["Pagi (08-12)", "Siang (12-16)", "Sore (16-19)", "Malam (19-22)"]
-ALL_SLOTS = [f"{h} - {s}" for h in HARI for s in SESI]
 
-# --- SIDEBAR ---
-with st.sidebar:
-    st.title("⚖️ ANTI MATIL")
-    st.caption("GroupWork Balance — Detektor Pembagian Tugas Tidak Adil")
-    st.divider()
+def safe_redirect_target(raw_next: str | None, fallback: str = "/") -> str:
+    if not raw_next:
+        return fallback
+    cleaned = raw_next.strip()
+    if cleaned.startswith("/") and not cleaned.startswith("//"):
+        return cleaned
+    return fallback
 
-    # Tombol isi data contoh buat demo cepat
-    if st.button("🚀 Isi Data Contoh (Demo)", use_container_width=True):
-        st.session_state.members = ["Andi", "Budi", "Citra", "Dina"]
-        st.session_state.tasks = [
-            {"Tugas": "Riset & Cari Referensi", "PIC": "Andi", "Durasi (Jam)": 4.0, "Kesulitan (1-5)": 3, "Skor Beban": 12.0},
-            {"Tugas": "Bikin Slide Presentasi", "PIC": "Andi", "Durasi (Jam)": 3.0, "Kesulitan (1-5)": 2, "Skor Beban": 6.0},
-            {"Tugas": "Ngoding Fitur Utama", "PIC": "Andi", "Durasi (Jam)": 6.0, "Kesulitan (1-5)": 5, "Skor Beban": 30.0},
-            {"Tugas": "Bikin Laporan Bab 1-2", "PIC": "Budi", "Durasi (Jam)": 2.5, "Kesulitan (1-5)": 2, "Skor Beban": 5.0},
-            {"Tugas": "Desain UI / Mockup", "PIC": "Citra", "Durasi (Jam)": 4.0, "Kesulitan (1-5)": 3, "Skor Beban": 12.0},
-            {"Tugas": "Edit Video Demo", "PIC": "Dina", "Durasi (Jam)": 3.0, "Kesulitan (1-5)": 3, "Skor Beban": 9.0},
-        ]
-        st.session_state.schedules = {
-            "Andi": ["Selasa - Malam (19-22)", "Kamis - Sore (16-19)", "Sabtu - Pagi (08-12)"],
-            "Budi": ["Selasa - Malam (19-22)", "Jumat - Siang (12-16)", "Sabtu - Pagi (08-12)"],
-            "Citra": ["Selasa - Malam (19-22)", "Kamis - Sore (16-19)"],
-            "Dina": ["Selasa - Malam (19-22)", "Sabtu - Pagi (08-12)"]
-        }
-        st.session_state.reviews = [
-            {"Penilai": "Budi", "Dinilai": "Andi", "Skor (1-5)": 5, "Catatan": "Sangat aktif dan inisiatif"},
-            {"Penilai": "Citra", "Dinilai": "Budi", "Skor (1-5)": 3, "Catatan": "Perlu lebih responsif di grup"},
-        ]
-        st.success("Data contoh berhasil dimuat!")
 
-    if st.button("🗑️ Reset Semua Data", use_container_width=True):
-        st.session_state.members = []
-        st.session_state.tasks = []
-        st.session_state.schedules = {}
-        st.session_state.reviews = []
-        st.rerun()
+def append_flash(url: str, message: str, kind: str = "success") -> str:
+    parts = urlsplit(url)
+    query = parse_qs(parts.query, keep_blank_values=False)
+    query["msg"] = [message]
+    query["kind"] = [kind]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query, doseq=True), parts.fragment))
 
-# --- HEADER UTAMA ---
-st.title("⚖️ GroupWork Balance (ANTI MATIL)")
-st.write("Hitung beban kerja kelompok secara objektif berdasarkan **durasi**, **tingkat kesulitan**, **jadwal free**, dan **peer review**.")
 
-# --- TAB NAVIGASI ---
-tab1, tab2, tab3, tab4 = st.tabs([
-    "1️⃣ Anggota & Tugas",
-    "2️⃣ Dashboard & Redistribusi",
-    "3️⃣ Banding Jadwal",
-    "4️⃣ Peer Review"
-])
+def parse_float(value: str | None, default: float, min_val: float, max_val: float) -> float:
+    try:
+        num = float((value or "").replace(",", "."))
+    except ValueError:
+        return default
+    return max(min_val, min(max_val, round(num, 2)))
 
-# ==========================================
-# TAB 1: INPUT ANGGOTA & TUGAS
-# ==========================================
-with tab1:
-    col1, col2 = st.columns([1, 2])
 
-    with col1:
-        st.subheader("Tambah Anggota")
-        with st.form("form_anggota", clear_on_submit=True):
-            nama_baru = st.text_input("Nama Anggota")
-            submit_anggota = st.form_submit_button("Tambah Anggota")
-            if submit_anggota:
-                nama_clean = nama_baru.strip()
-                if nama_clean and nama_clean not in st.session_state.members:
-                    st.session_state.members.append(nama_clean)
-                    st.session_state.schedules[nama_clean] = []
-                    st.success(f"{nama_clean} ditambahkan!")
-                elif nama_clean in st.session_state.members:
-                    st.warning("Nama sudah ada di daftar.")
+def parse_int(value: str | None, default: int, min_val: int, max_val: int) -> int:
+    try:
+        num = int(value or "")
+    except ValueError:
+        return default
+    return max(min_val, min(max_val, num))
 
-        if st.session_state.members:
-            st.write("**Daftar Anggota Saat Ini:**")
-            for idx, m in enumerate(st.session_state.members, 1):
-                st.write(f"{idx}. {m}")
-        else:
-            st.info("Belum ada anggota. Tambahkan dulu atau klik 'Isi Data Contoh' di sidebar.")
 
-    with col2:
-        st.subheader("Tambah Tugas")
-        if not st.session_state.members:
-            st.warning("Tambahkan minimal 1 anggota dulu di sebelah kiri.")
-        else:
-            with st.form("form_tugas", clear_on_submit=True):
-                nama_tugas = st.text_input("Nama Tugas")
-                pic = st.selectbox("Penanggung Jawab (PIC)", st.session_state.members)
-                c1, c2 = st.columns(2)
-                durasi = c1.number_input("Estimasi Durasi (Jam)", min_value=0.5, max_value=50.0, value=2.0, step=0.5)
-                kesulitan = c2.slider("Tingkat Kesulitan (1 = Mudah, 5 = Sangat Sulit)", 1, 5, 3)
+class AntiMatilHandler(BaseHTTPRequestHandler):
+    server_version = "AntiMatilHTTP/1.0"
 
-                submit_tugas = st.form_submit_button("Simpan Tugas")
-                if submit_tugas and nama_tugas.strip():
-                    skor = round(durasi * kesulitan, 1)
-                    st.session_state.tasks.append({
-                        "Tugas": nama_tugas.strip(),
-                        "PIC": pic,
-                        "Durasi (Jam)": durasi,
-                        "Kesulitan (1-5)": kesulitan,
-                        "Skor Beban": skor
-                    })
-                    st.success(f"Tugas '{nama_tugas}' ditambahkan (Skor Beban: {skor})")
+    def log_message(self, format: str, *args: Any) -> None:
+        print(f"[ANTI MATIL] {self.address_string()} - {format % args}")
 
-        if st.session_state.tasks:
-            st.write("**Daftar Tugas:**")
-            df_tasks = pd.DataFrame(st.session_state.tasks)
-            st.dataframe(df_tasks, use_container_width=True, hide_index=True)
+    def _send_html(self, html_body: str, status: int = HTTPStatus.OK) -> None:
+        encoded = html_body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(encoded)
 
-# ==========================================
-# TAB 2: DASHBOARD BEBAN KERJA & REDISTRIBUSI
-# ==========================================
-with tab2:
-    st.subheader("📊 Analisis Beban Kerja")
-    st.caption("Rumus Skor Beban = Estimasi Durasi (Jam) × Tingkat Kesulitan (1–5)")
+    def _send_json(self, payload: Any, status: int = HTTPStatus.OK) -> None:
+        encoded = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.end_headers()
+        self.wfile.write(encoded)
 
-    if not st.session_state.members or not st.session_state.tasks:
-        st.info("Masukkan anggota dan tugas terlebih dahulu di Tab 1.")
-    else:
-        df_tasks = pd.DataFrame(st.session_state.tasks)
+    def _redirect(self, location: str, message: str | None = None, kind: str = "success") -> None:
+        target = append_flash(location, message, kind) if message else location
+        self.send_response(HTTPStatus.SEE_OTHER)
+        self.send_header("Location", target)
+        self.end_headers()
 
-        # Hitung total beban per anggota (termasuk yang belum punya tugas)
-        workload_data = []
-        for m in st.session_state.members:
-            m_tasks = df_tasks[df_tasks["PIC"] == m]
-            total_skor = m_tasks["Skor Beban"].sum()
-            total_jam = m_tasks["Durasi (Jam)"].sum()
-            jumlah_tugas = len(m_tasks)
-            workload_data.append({
-                "Anggota": m,
-                "Jumlah Tugas": jumlah_tugas,
-                "Total Jam": total_jam,
-                "Total Skor Beban": total_skor
-            })
+    def _read_form(self) -> dict[str, list[str]]:
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        raw = self.rfile.read(min(length, 1_000_000)).decode("utf-8", errors="replace")
+        return parse_qs(raw, keep_blank_values=True)
 
-        df_work = pd.DataFrame(workload_data)
-        rata_rata = df_work["Total Skor Beban"].mean()
+    @staticmethod
+    def _first(form: dict[str, list[str]], key: str, default: str = "") -> str:
+        values = form.get(key)
+        return values[0].strip() if values else default
 
-        # Tentukan status beban kerja (ambang batas ±25% dari rata-rata)
-        def cek_status(skor):
-            if rata_rata == 0:
-                return "Seimbang"
-            if skor > rata_rata * 1.25:
-                return "🔴 Overload"
-            elif skor < rata_rata * 0.75:
-                return "🟡 Underload"
-            return "🟢 Seimbang"
+    def do_GET(self) -> None:
+        parsed = urlsplit(self.path)
+        path = parsed.path.rstrip("/") or "/"
+        query = parse_qs(parsed.query)
+        msg = query.get("msg", [""])[0]
+        kind = query.get("kind", ["info"])[0]
+        flash = (kind, msg) if msg else None
 
-        df_work["Status"] = df_work["Total Skor Beban"].apply(cek_status)
+        with DATA_LOCK:
+            data = load_data()
 
-        # Metrik ringkas
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Rata-rata Skor Beban", f"{rata_rata:.1f}")
-        m2.metric("Beban Tertinggi", f"{df_work['Total Skor Beban'].max():.1f}")
-        m3.metric("Beban Terendah", f"{df_work['Total Skor Beban'].min():.1f}")
-
-        # Grafik & Tabel
-        c_chart, c_table = st.columns([1.2, 1])
-        with c_chart:
-            st.bar_chart(df_work.set_index("Anggota")["Total Skor Beban"])
-        with c_table:
-            st.dataframe(df_work, use_container_width=True, hide_index=True)
-
-        # Rekomendasi Redistribusi Tugas
-        st.divider()
-        st.subheader("💡 Rekomendasi Redistribusi Tugas")
-
-        overload_df = df_work[df_work["Status"] == "🔴 Overload"].sort_values("Total Skor Beban", ascending=False)
-        underload_df = df_work[df_work["Status"] == "🟡 Underload"].sort_values("Total Skor Beban", ascending=True)
-
-        if overload_df.empty:
-            st.success("Pembagian tugas kelompok kalian sudah cukup adil! Tidak ada anggota yang overload.")
-        else:
-            pemberi = overload_df.iloc[0]["Anggota"]
-            penerima = underload_df.iloc[0]["Anggota"] if not underload_df.empty else df_work.sort_values("Total Skor Beban").iloc[0]["Anggota"]
-
-            # Cari tugas dari pemberi yang paling cocok dipindahkan
-            tugas_pemberi = df_tasks[df_tasks["PIC"] == pemberi].sort_values("Skor Beban")
-            if not tugas_pemberi.empty:
-                tugas_saran = tugas_pemberi.iloc[0]
-                st.warning(
-                    f"**{pemberi}** saat ini mengalami **Overload**. "
-                    f"Disarankan memindahkan tugas **\"{tugas_saran['Tugas']}\"** "
-                    f"(Skor: {tugas_saran['Skor Beban']}) dari **{pemberi}** ke **{penerima}**."
+        if path == "/":
+            self._send_html(render_dashboard_page(data, flash=flash))
+        elif path == "/tracker":
+            status_filter = query.get("status", ["ALL"])[0]
+            pic_filter = query.get("pic", ["ALL"])[0]
+            self._send_html(
+                render_tracker_page(
+                    data,
+                    status_filter=status_filter,
+                    pic_filter=pic_filter,
+                    flash=flash,
                 )
-
-                if st.button(f"✅ Terapkan Saran: Pindahkan '{tugas_saran['Tugas']}' ke {penerima}"):
-                    for t in st.session_state.tasks:
-                        if t["Tugas"] == tugas_saran["Tugas"] and t["PIC"] == pemberi:
-                            t["PIC"] = penerima
-                            break
-                    st.success("Tugas berhasil dipindahkan!")
-                    st.rerun()
-
-# ==========================================
-# TAB 3: BANDING JADWAL (CARI WAKTU FREE)
-# ==========================================
-with tab3:
-    st.subheader("📅 Banding Jadwal Anggota")
-    st.write("Pilih waktu **free** masing-masing anggota untuk menemukan jadwal rapat yang cocok untuk semua orang.")
-
-    if not st.session_state.members:
-        st.info("Tambahkan anggota terlebih dahulu di Tab 1.")
-    else:
-        selected_member = st.selectbox("Pilih Anggota untuk Atur Jadwal Free", st.session_state.members)
-        current_slots = st.session_state.schedules.get(selected_member, [])
-
-        new_slots = st.multiselect(
-            f"Waktu free untuk {selected_member}:",
-            options=ALL_SLOTS,
-            default=current_slots
-        )
-
-        if st.button("Simpan Jadwal Free"):
-            st.session_state.schedules[selected_member] = new_slots
-            st.success(f"Jadwal free {selected_member} tersimpan!")
-
-        st.divider()
-        st.subheader("🎯 Rekomendasi Waktu Rapat Bareng")
-
-        # Hitung berapa orang yang free di setiap slot
-        slot_counts = {}
-        for slot in ALL_SLOTS:
-            yang_bisa = [m for m in st.session_state.members if slot in st.session_state.schedules.get(m, [])]
-            if yang_bisa:
-                slot_counts[slot] = yang_bisa
-
-        if not slot_counts:
-            st.info("Belum ada jadwal free yang diisi.")
+            )
+        elif path == "/jadwal":
+            member = query.get("member", [None])[0]
+            self._send_html(render_schedule_page(data, selected_member=member, flash=flash))
+        elif path == "/review":
+            self._send_html(render_review_page(data, flash=flash))
+        elif path == "/api/data":
+            self._send_json(data)
         else:
-            total_anggota = len(st.session_state.members)
-            cocok_semua = [s for s, orang in slot_counts.items() if len(orang) == total_anggota]
+            self._send_html(
+                "<h1>404 - Halaman tidak ditemukan</h1><p><a href='/'>Kembali ke Dashboard</a></p>",
+                status=HTTPStatus.NOT_FOUND,
+            )
 
-            if cocok_semua:
-                st.success(f"**Semua anggota ({total_anggota}/{total_anggota}) bisa di jadwal ini:**")
-                for s in cocok_semua:
-                    st.write(f"- ✅ **{s}**")
-            else:
-                st.warning("Belum ada jadwal di mana 100% anggota bisa bersamaan. Berikut opsi terbaik:")
+    def do_POST(self) -> None:
+        parsed = urlsplit(self.path)
+        path = parsed.path.rstrip("/") or "/"
+        form = self._read_form()
 
-            # Tabel rekap semua slot yang terisi
-            rekap_jadwal = [
-                {
-                    "Slot Waktu": s,
-                    "Jumlah Bisa": f"{len(orang)}/{total_anggota}",
-                    "Anggota yang Free": ", ".join(orang)
+        with DATA_LOCK:
+            data = load_data()
+
+            # --- MANAJEMEN ANGGOTA ---
+            if path == "/members/add":
+                name = self._first(form, "name")
+                capacity = parse_float(self._first(form, "weekly_capacity"), 10.0, 1.0, 80.0)
+                if not name:
+                    self._redirect("/tracker", "Nama anggota tidak boleh kosong.", "danger")
+                    return
+                if any(m["name"].lower() == name.lower() for m in data["members"]):
+                    self._redirect("/tracker", f"Anggota '{name}' sudah terdaftar.", "warning")
+                    return
+                data["members"].append(
+                    {"id": new_id("m"), "name": name, "weekly_capacity": capacity}
+                )
+                save_data(data)
+                self._redirect("/tracker", f"Anggota '{name}' (kapasitas {capacity} jam/mg) ditambahkan.")
+                return
+
+            if path == "/members/update":
+                member_id = self._first(form, "member_id")
+                capacity = parse_float(self._first(form, "weekly_capacity"), 10.0, 1.0, 80.0)
+                updated_name = None
+                for m in data["members"]:
+                    if m["id"] == member_id:
+                        m["weekly_capacity"] = capacity
+                        updated_name = m["name"]
+                        break
+                if updated_name:
+                    save_data(data)
+                    self._redirect("/tracker", f"Kapasitas {updated_name} diperbarui menjadi {capacity} jam/mg.")
+                else:
+                    self._redirect("/tracker", "Anggota tidak ditemukan.", "danger")
+                return
+
+            if path == "/members/delete":
+                member_id = self._first(form, "member_id")
+                target = next((m for m in data["members"] if m["id"] == member_id), None)
+                if not target:
+                    self._redirect("/tracker", "Anggota tidak ditemukan.", "danger")
+                    return
+                name = target["name"]
+                data["members"] = [m for m in data["members"] if m["id"] != member_id]
+                data["tasks"] = [t for t in data["tasks"] if t.get("pic") != name]
+                data["busy_blocks"] = [
+                    b for b in data.get("busy_blocks", []) if b.get("member") != name
+                ]
+                data["reviews"] = [
+                    r for r in data["reviews"]
+                    if r.get("reviewer") != name and r.get("reviewee") != name
+                ]
+                save_data(data)
+                self._redirect("/tracker", f"Anggota '{name}' dan data terkait berhasil dihapus.", "warning")
+                return
+
+            # --- TRACKER TUGAS ---
+            if path == "/tasks/add":
+                title = self._first(form, "title")
+                pic = self._first(form, "pic")
+                hours = parse_float(self._first(form, "hours"), 2.0, 0.5, 100.0)
+                difficulty = self._first(form, "difficulty", "Easy")
+                deadline = self._first(form, "deadline", date.today().isoformat())
+
+                member_names = {m["name"] for m in data["members"]}
+                if not title:
+                    self._redirect("/tracker", "Nama tugas tidak boleh kosong.", "danger")
+                    return
+                if pic not in member_names:
+                    self._redirect("/tracker", "Pilih PIC anggota yang valid.", "danger")
+                    return
+                if difficulty not in DIFFICULTY_WEIGHTS:
+                    difficulty = "Easy"
+
+                task = {
+                    "id": new_id("t"),
+                    "title": title,
+                    "pic": pic,
+                    "hours": hours,
+                    "difficulty": difficulty,
+                    "deadline": deadline,
+                    "status": "To Do",
+                    "completed_at": None,
                 }
-                for s, orang in sorted(slot_counts.items(), key=lambda x: len(x[1]), reverse=True)
-            ]
-            st.dataframe(pd.DataFrame(rekap_jadwal), use_container_width=True, hide_index=True)
+                data["tasks"].append(task)
+                save_data(data)
+                score = calc_task_score(task)
+                self._redirect(
+                    "/tracker",
+                    f"Tugas '{title}' ditambahkan ke {pic} (Skor Beban: {score}).",
+                )
+                return
 
-# ==========================================
-# TAB 4: PEER REVIEW
-# ==========================================
-with tab4:
-    st.subheader("⭐ Peer Review Kontribusi Anggota")
+            if path == "/tasks/status":
+                task_id = self._first(form, "task_id")
+                new_status = self._first(form, "status")
+                next_url = safe_redirect_target(self._first(form, "next"), "/tracker")
+                if new_status not in STATUS_OPTIONS:
+                    self._redirect(next_url, "Status tugas tidak valid.", "danger")
+                    return
+                for t in data["tasks"]:
+                    if t["id"] == task_id:
+                        t["status"] = new_status
+                        t["completed_at"] = date.today().isoformat() if new_status == "Done" else None
+                        save_data(data)
+                        self._redirect(next_url, f"Status '{t['title']}' diubah menjadi {new_status}.")
+                        return
+                self._redirect(next_url, "Tugas tidak ditemukan.", "danger")
+                return
 
-    if len(st.session_state.members) < 2:
-        st.info("Butuh minimal 2 anggota untuk melakukan Peer Review.")
-    else:
-        with st.form("form_review", clear_on_submit=True):
-            c1, c2 = st.columns(2)
-            penilai = c1.selectbox("Nama Kamu (Penilai)", st.session_state.members)
-            dinilai = c2.selectbox("Anggota yang Dinilai", [m for m in st.session_state.members if m != penilai])
-            skor_review = st.slider("Skor Kontribusi & Kerja Sama (1 = Kurang, 5 = Sangat Baik)", 1, 5, 4)
-            catatan = st.text_area("Catatan / Masukan Singkat")
+            if path == "/tasks/reassign":
+                task_id = self._first(form, "task_id")
+                new_pic = self._first(form, "new_pic")
+                next_url = safe_redirect_target(self._first(form, "next"), "/tracker")
+                member_names = {m["name"] for m in data["members"]}
+                if new_pic not in member_names:
+                    self._redirect(next_url, "PIC tujuan tidak valid.", "danger")
+                    return
+                for t in data["tasks"]:
+                    if t["id"] == task_id:
+                        old_pic = t["pic"]
+                        t["pic"] = new_pic
+                        save_data(data)
+                        self._redirect(
+                            next_url,
+                            f"Tugas '{t['title']}' dipindahkan dari {old_pic} ke {new_pic}.",
+                        )
+                        return
+                self._redirect(next_url, "Tugas tidak ditemukan.", "danger")
+                return
 
-            if st.form_submit_button("Kirim Peer Review"):
-                st.session_state.reviews.append({
-                    "Penilai": penilai,
-                    "Dinilai": dinilai,
-                    "Skor (1-5)": skor_review,
-                    "Catatan": catatan.strip() if catatan.strip() else "-"
-                })
-                st.success(f"Review untuk {dinilai} berhasil disimpan!")
+            if path == "/tasks/autobalance":
+                mode = self._first(form, "mode", "single")
+                max_moves = 5 if mode == "full" else 1
+                moves = execute_auto_balance(data, max_moves=max_moves)
+                if moves:
+                    save_data(data)
+                    summary_moves = "; ".join(
+                        f"'{m['task_title']}' ({m['from_member']} → {m['to_member']})"
+                        for m in moves
+                    )
+                    self._redirect(
+                        "/tracker",
+                        f"Auto-Balance memindahkan {len(moves)} tugas: {summary_moves}.",
+                    )
+                else:
+                    self._redirect(
+                        "/tracker",
+                        "Tidak ada pemindahan tugas yang dapat memperkecil selisih beban saat ini.",
+                        "info",
+                    )
+                return
 
-        if st.session_state.reviews:
-            st.divider()
-            df_rev = pd.DataFrame(st.session_state.reviews)
+            if path == "/tasks/delete":
+                task_id = self._first(form, "task_id")
+                next_url = safe_redirect_target(self._first(form, "next"), "/tracker")
+                before = len(data["tasks"])
+                data["tasks"] = [t for t in data["tasks"] if t["id"] != task_id]
+                if len(data["tasks"]) < before:
+                    save_data(data)
+                    self._redirect(next_url, "Tugas berhasil dihapus.", "warning")
+                else:
+                    self._redirect(next_url, "Tugas tidak ditemukan.", "danger")
+                return
 
-            # Ringkasan rata-rata skor per anggota
-            st.write("**Rata-rata Skor Peer Review:**")
-            avg_rev = df_rev.groupby("Dinilai", as_index=False)["Skor (1-5)"].mean().round(2)
-            avg_rev.columns = ["Anggota", "Rata-rata Skor (1-5)"]
-            st.dataframe(avg_rev, use_container_width=True, hide_index=True)
+            # --- BANDING JADWAL (TIMETABLE PER JAM) ---
+            if path == "/jadwal/add":
+                member = self._first(form, "member")
+                day = self._first(form, "day")
+                title = self._first(form, "title")
+                view = self._first(form, "view", "ALL")
+                start_hour = parse_int(self._first(form, "start_hour"), 8, MIN_HOUR, MAX_END_HOUR - 1)
+                end_hour = parse_int(self._first(form, "end_hour"), 10, MIN_HOUR + 1, MAX_END_HOUR)
 
-            st.write("**Detail Semua Review:**")
-            st.dataframe(df_rev, use_container_width=True, hide_index=True)
+                target = f"/jadwal?{urlencode({'member': view})}" if view != "ALL" else "/jadwal"
+                member_names = {m["name"] for m in data["members"]}
+                if member not in member_names:
+                    self._redirect(target, "Anggota tidak ditemukan.", "danger")
+                    return
+                if day not in DAYS:
+                    self._redirect(target, "Hari tidak valid.", "danger")
+                    return
+                if not title:
+                    self._redirect(target, "Nama kegiatan tidak boleh kosong.", "danger")
+                    return
+                if end_hour <= start_hour:
+                    self._redirect(
+                        target,
+                        "Jam selesai harus lebih besar dari jam mulai.",
+                        "warning",
+                    )
+                    return
+
+                data.setdefault("busy_blocks", []).append(
+                    {
+                        "id": new_id("b"),
+                        "member": member,
+                        "day": day,
+                        "start_hour": start_hour,
+                        "end_hour": end_hour,
+                        "title": title,
+                    }
+                )
+                save_data(data)
+                self._redirect(
+                    target,
+                    f"Jadwal sibuk {member} ({day} {start_hour:02d}.00–{end_hour:02d}.00: {title}) ditambahkan.",
+                )
+                return
+
+            if path == "/jadwal/toggle":
+                member = self._first(form, "member")
+                day = self._first(form, "day")
+                hour = parse_int(self._first(form, "hour"), 8, MIN_HOUR, MAX_END_HOUR - 1)
+                member_names = {m["name"] for m in data["members"]}
+                if member not in member_names or day not in DAYS:
+                    self._redirect("/jadwal", "Data jadwal tidak valid.", "danger")
+                    return
+                result = toggle_member_hour(data, member, day, hour)
+                save_data(data)
+                target = f"/jadwal?{urlencode({'member': member})}"
+                if result == "free":
+                    self._redirect(
+                        target,
+                        f"Slot {day} {hour:02d}.00–{hour + 1:02d}.00 milik {member} ditandai Kosong (Free).",
+                    )
+                else:
+                    self._redirect(
+                        target,
+                        f"Slot {day} {hour:02d}.00–{hour + 1:02d}.00 milik {member} ditandai Sibuk.",
+                        "info",
+                    )
+                return
+
+            if path == "/jadwal/delete":
+                block_id = self._first(form, "block_id")
+                view = self._first(form, "view", "ALL")
+                target = f"/jadwal?{urlencode({'member': view})}" if view != "ALL" else "/jadwal"
+                before = len(data.get("busy_blocks", []))
+                data["busy_blocks"] = [
+                    b for b in data.get("busy_blocks", []) if b.get("id") != block_id
+                ]
+                if len(data["busy_blocks"]) < before:
+                    save_data(data)
+                    self._redirect(target, "Blok jadwal sibuk berhasil dihapus.", "warning")
+                else:
+                    self._redirect(target, "Blok jadwal tidak ditemukan.", "danger")
+                return
+
+            # --- PEER REVIEW ---
+            if path == "/review/add":
+                reviewer = self._first(form, "reviewer")
+                reviewee = self._first(form, "reviewee")
+                contribution = parse_int(self._first(form, "contribution"), 4, 1, 5)
+                communication = parse_int(self._first(form, "communication"), 4, 1, 5)
+                punctuality = parse_int(self._first(form, "punctuality"), 4, 1, 5)
+                note = self._first(form, "note")
+
+                member_names = {m["name"] for m in data["members"]}
+                if reviewer not in member_names or reviewee not in member_names:
+                    self._redirect("/review", "Pilih penilai dan anggota yang dinilai secara valid.", "danger")
+                    return
+                if reviewer == reviewee:
+                    self._redirect("/review", "Penilai tidak boleh menilai dirinya sendiri.", "warning")
+                    return
+
+                data["reviews"].append(
+                    {
+                        "id": new_id("r"),
+                        "reviewer": reviewer,
+                        "reviewee": reviewee,
+                        "contribution": contribution,
+                        "communication": communication,
+                        "punctuality": punctuality,
+                        "note": note or "-",
+                        "created_at": date.today().isoformat(),
+                    }
+                )
+                save_data(data)
+                self._redirect("/review", f"Peer review dari {reviewer} untuk {reviewee} tersimpan.")
+                return
+
+            if path == "/review/delete":
+                review_id = self._first(form, "review_id")
+                before = len(data["reviews"])
+                data["reviews"] = [r for r in data["reviews"] if r["id"] != review_id]
+                if len(data["reviews"]) < before:
+                    save_data(data)
+                    self._redirect("/review", "Review berhasil dihapus.", "warning")
+                else:
+                    self._redirect("/review", "Review tidak ditemukan.", "danger")
+                return
+
+            # --- DEMO & RESET ---
+            if path == "/demo/load":
+                next_url = safe_redirect_target(self._first(form, "next"), "/")
+                save_data(build_demo_data())
+                self._redirect(next_url, "Data contoh (demo) berhasil dimuat ulang.")
+                return
+
+            if path == "/demo/reset":
+                next_url = safe_redirect_target(self._first(form, "next"), "/")
+                save_data(build_empty_data())
+                self._redirect(next_url, "Seluruh data proyek telah direset.", "warning")
+                return
+
+        self._send_html("<h1>404 - Endpoint tidak ditemukan</h1>", status=HTTPStatus.NOT_FOUND)
+
+
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
+def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
+    load_data()  # Pastikan data.json tersedia saat startup
+    httpd = None
+    chosen_port = port
+    for candidate in range(port, port + 20):
+        try:
+            httpd = ReusableThreadingHTTPServer((host, candidate), AntiMatilHandler)
+            chosen_port = candidate
+            break
+        except OSError as exc:
+            if exc.errno != 48:
+                raise
+
+    if httpd is None:
+        raise OSError(f"Semua port {port}-{port + 19} sedang dipakai.")
+
+    if chosen_port != port:
+        print(f"[INFO] Port {port} sedang dipakai proses lain, otomatis pindah ke port {chosen_port}.")
+    print(f"ANTI MATIL berjalan di http://{host}:{chosen_port}")
+    print("Tekan Ctrl+C untuk menghentikan server.")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServer dihentikan.")
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8000"))
+    run_server(host=host, port=port)

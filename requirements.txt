@@ -1,2 +1,1 @@
-streamlit
-pandas
+# Tidak memerlukan dependency eksternal — cukup Python 3 (standard library).
