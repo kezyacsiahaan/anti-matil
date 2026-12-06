@@ -1076,7 +1076,7 @@ input:focus, select:focus, textarea:focus {
   border-top: 1px dashed var(--ink-soft);
 }
 
-/* --- MASKOT KUCING INTERAKTIF (MILO) --- */
+/* --- MASKOT KUCING INTERAKTIF (CUNGPRUY) --- */
 @keyframes catBreathe {
   0%, 100% { transform: translateY(0px) scale(1); }
   50%      { transform: translateY(-4px) scale(1.015); }
@@ -1096,14 +1096,14 @@ input:focus, select:focus, textarea:focus {
 }
 @keyframes catBoing {
   0%   { transform: scale(1); }
-  30%  { transform: scale(1.12, 0.9) translateY(-6px); }
+  30%  { transform: scale(1.12, 0.9) translateY(-7px); }
   60%  { transform: scale(0.95, 1.07) translateY(-2px); }
   100% { transform: scale(1); }
 }
 @keyframes heartRise {
   0%   { opacity: 0; transform: translateY(6px) scale(0.6); }
   25%  { opacity: 1; transform: translateY(-8px) scale(1.1); }
-  100% { opacity: 0; transform: translateY(-40px) scale(0.85); }
+  100% { opacity: 0; transform: translateY(-42px) scale(0.85); }
 }
 
 .cat-mascot {
@@ -1213,12 +1213,12 @@ input:focus, select:focus, textarea:focus {
 
 .cat-stage {
   position: relative;
-  width: 92px;
-  height: 92px;
+  width: 98px;
+  height: 98px;
 }
 .cat-avatar-btn {
-  width: 92px;
-  height: 92px;
+  width: 98px;
+  height: 98px;
   padding: 0;
   border: none;
   background: transparent;
@@ -1231,22 +1231,36 @@ input:focus, select:focus, textarea:focus {
 }
 .cat-avatar-btn:hover { transform: translateY(-4px) scale(1.05); }
 .cat-svg {
-  width: 92px;
-  height: 92px;
+  width: 98px;
+  height: 98px;
   overflow: visible;
   animation: catBreathe 3.4s ease-in-out infinite;
 }
 .cat-mascot.is-boing .cat-avatar-btn { animation: catBoing 0.45s var(--ease-bounce); }
-.cat-tail { transform-origin: 88px 92px; animation: catTailWag 2.6s ease-in-out infinite; }
+.cat-tail { transform-origin: 87px 92px; animation: catTailWag 2.6s ease-in-out infinite; }
 .cat-ear-l { transform-origin: 36px 42px; animation: catEarTwitch 5.5s ease-in-out infinite; }
 .cat-ear-r { transform-origin: 80px 42px; animation: catEarTwitch 6.8s ease-in-out 1.4s infinite; }
-.cat-eyes-open { transform-origin: 58px 56px; animation: catBlink 4.6s ease-in-out infinite; }
-.cat-eyes-happy { opacity: 0; transition: opacity 0.15s ease; }
+.cat-eyes-open { transform-origin: 58px 56px; animation: catBlink 4.6s ease-in-out infinite; transition: opacity 0.14s ease; }
+.cat-eyes-happy,
+.cat-eyes-star,
+.cat-eyes-shy,
+.cat-mouth-open { opacity: 0; transition: opacity 0.14s ease; }
 .cat-blush { opacity: 0.55; transition: opacity 0.2s ease; }
 
-.cat-mascot.is-happy .cat-eyes-open { opacity: 0; }
-.cat-mascot.is-happy .cat-eyes-happy { opacity: 1; }
-.cat-mascot.is-happy .cat-blush { opacity: 0.95; }
+/* Variasi ekspresi saat Cungpruy diklik / dielus */
+.cat-mascot.expr-happy .cat-eyes-open,
+.cat-mascot.expr-star .cat-eyes-open,
+.cat-mascot.expr-shy .cat-eyes-open { opacity: 0; }
+
+.cat-mascot.expr-happy .cat-eyes-happy { opacity: 1; }
+.cat-mascot.expr-star .cat-eyes-star { opacity: 1; }
+.cat-mascot.expr-star .cat-mouth-normal { opacity: 0; }
+.cat-mascot.expr-star .cat-mouth-open { opacity: 1; }
+.cat-mascot.expr-shy .cat-eyes-shy { opacity: 1; }
+
+.cat-mascot.expr-happy .cat-blush,
+.cat-mascot.expr-star .cat-blush,
+.cat-mascot.expr-shy .cat-blush { opacity: 1; }
 
 .cat-particles {
   position: absolute;
@@ -1256,7 +1270,7 @@ input:focus, select:focus, textarea:focus {
 }
 .cat-particle {
   position: absolute;
-  top: 8px;
+  top: 6px;
   font-size: 16px;
   font-weight: 800;
   color: var(--ink);
@@ -1266,5 +1280,5 @@ input:focus, select:focus, textarea:focus {
 @media (max-width: 640px) {
   .cat-mascot { right: 12px; bottom: 12px; }
   .cat-bubble { width: 215px; }
-  .cat-stage, .cat-avatar-btn, .cat-svg { width: 76px; height: 76px; }
+  .cat-stage, .cat-avatar-btn, .cat-svg { width: 80px; height: 80px; }
 }

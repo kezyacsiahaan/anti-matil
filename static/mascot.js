@@ -1,4 +1,4 @@
-/* Maskot Kucing Interaktif ANTI MATIL (Vanilla JS ringan, tanpa framework) */
+/* Maskot Kucing Interaktif Cungpruy — ANTI MATIL (Vanilla JS ringan) */
 (function () {
   const widget = document.getElementById("cat-mascot");
   if (!widget) return;
@@ -21,21 +21,23 @@
     tips = [];
   }
   if (!tips.length) {
-    tips = ["Meow~ Aku siap nemenin proyek kelompokmu!"];
+    tips = ["Meow~ Cungpruy siap nemenin proyek kelompokmu!"];
   }
 
-  const petLines = [
-    "Purr~ Enak banget dielus! Semangat ya ngerjain tugasnya!",
-    "Meow~ Makasih elusannya! Jangan lupa istirahat sebentar ya.",
-    "Hehe geli~ Aku jagain biar beban tim tetap adil!",
-    "Purrr... kalau ada yang overload langsung pencet Auto-Balance ya!",
-    "Nyann~ Tim kompak = nilai A, semangat terus!",
+  // Tiap klik/elus menampilkan ekspresi & dialog yang berbeda-beda
+  const petReactions = [
+    { expr: "expr-happy", symbol: "♥", text: "Meow~ Makasih elusannya! Jangan lupa istirahat sebentar ya." },
+    { expr: "expr-star",  symbol: "★", text: "Wah semangat banget! Cungpruy ikut senang liat tim kalian!" },
+    { expr: "expr-shy",   symbol: "♪", text: "Hehe geli tau~ Cungpruy jagain biar beban tim tetap adil!" },
+    { expr: "expr-happy", symbol: "♥", text: "Purrr... kalau ada yang overload langsung pencet Auto-Balance ya!" },
+    { expr: "expr-star",  symbol: "✦", text: "Nyann~ Tim kompak = nilai A, semangat terus ngerjain tugasnya!" },
   ];
 
+  const ALL_EXPRS = ["expr-happy", "expr-star", "expr-shy"];
   let tipIdx = 0;
   let petIdx = 0;
   let petTotal = parseInt(localStorage.getItem("antimatil_cat_pets") || "0", 10) || 0;
-  let happyTimer = null;
+  let exprTimer = null;
 
   if (petCountEl) petCountEl.textContent = String(petTotal);
 
@@ -44,31 +46,37 @@
     const span = document.createElement("span");
     span.className = "cat-particle";
     span.textContent = symbol;
-    span.style.left = (20 + Math.random() * 60) + "%";
+    span.style.left = (18 + Math.random() * 64) + "%";
     particlesEl.appendChild(span);
     window.setTimeout(function () {
       span.remove();
     }, 1050);
   }
 
-  function triggerHappy(message) {
+  function showExpression(exprClass, symbol, message) {
     if (msgEl && message) msgEl.textContent = message;
     if (bubble) bubble.classList.remove("is-hidden");
 
-    widget.classList.add("is-happy");
+    ALL_EXPRS.forEach(function (c) {
+      widget.classList.remove(c);
+    });
+    if (exprClass) widget.classList.add(exprClass);
+
     widget.classList.remove("is-boing");
-    void widget.offsetWidth; // restart bounce animation
+    void widget.offsetWidth;
     widget.classList.add("is-boing");
 
-    spawnParticle("♥");
+    spawnParticle(symbol || "♥");
     window.setTimeout(function () {
       spawnParticle("✦");
     }, 140);
 
-    if (happyTimer) window.clearTimeout(happyTimer);
-    happyTimer = window.setTimeout(function () {
-      widget.classList.remove("is-happy");
-    }, 1800);
+    if (exprTimer) window.clearTimeout(exprTimer);
+    exprTimer = window.setTimeout(function () {
+      ALL_EXPRS.forEach(function (c) {
+        widget.classList.remove(c);
+      });
+    }, 1900);
   }
 
   function petCat() {
@@ -76,20 +84,15 @@
     localStorage.setItem("antimatil_cat_pets", String(petTotal));
     if (petCountEl) petCountEl.textContent = String(petTotal);
 
-    const line = petLines[petIdx % petLines.length];
+    const reaction = petReactions[petIdx % petReactions.length];
     petIdx += 1;
-    triggerHappy(line);
+    showExpression(reaction.expr, reaction.symbol, reaction.text);
   }
 
   function nextTip() {
     const line = tips[tipIdx % tips.length];
     tipIdx += 1;
-    if (msgEl) msgEl.textContent = line;
-    if (bubble) bubble.classList.remove("is-hidden");
-    widget.classList.remove("is-boing");
-    void widget.offsetWidth;
-    widget.classList.add("is-boing");
-    spawnParticle("✦");
+    showExpression("expr-star", "✦", line);
   }
 
   if (catBtn) {
@@ -103,19 +106,15 @@
     });
   }
 
-  if (petBtn) {
-    petBtn.addEventListener("click", petCat);
-  }
-  if (tipBtn) {
-    tipBtn.addEventListener("click", nextTip);
-  }
+  if (petBtn) petBtn.addEventListener("click", petCat);
+  if (tipBtn) tipBtn.addEventListener("click", nextTip);
   if (closeBtn && bubble) {
     closeBtn.addEventListener("click", function () {
       bubble.classList.add("is-hidden");
     });
   }
 
-  // Mata kucing mengikuti arah kursor secara halus
+  // Mata Cungpruy bergerak mengikuti arah kursor secara halus
   if (leftPupil && rightPupil && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     document.addEventListener("mousemove", function (e) {
       const rect = catBtn ? catBtn.getBoundingClientRect() : widget.getBoundingClientRect();

@@ -87,9 +87,9 @@ ICON_TRASH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke
 
 
 def build_mascot_context(data: dict[str, Any] | None) -> tuple[str, str, str]:
-    """Menyiapkan mood, sapaan, dan daftar tips kontekstual untuk maskot kucing Milo."""
+    """Menyiapkan mood, sapaan, dan daftar tips kontekstual untuk maskot kucing Cungpruy."""
     if not data:
-        tips = ["Meow~ Klik aku buat elus atau cek tips tim!"]
+        tips = ["Meow~ Klik Cungpruy buat elus atau cek tips tim!"]
         return "mood-ok", tips[0], json.dumps(tips, ensure_ascii=False)
 
     analysis = compute_member_workloads(data)
