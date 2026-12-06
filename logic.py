@@ -63,13 +63,19 @@ def compute_member_workloads(data: dict[str, Any]) -> dict[str, Any]:
         capacity = max(float(member.get("weekly_capacity", 10.0)), 0.5)
         m_tasks = [t for t in tasks if t.get("pic") == name]
 
+        active = [t for t in m_tasks if t.get("status") != "Done"]
+        completed = [t for t in m_tasks if t.get("status") == "Done"]
+        active_hours = round(sum(float(t.get("hours", 0)) for t in active), 2)
+        active_score = round(sum(calc_task_score(t) for t in active), 2)
+        completed_hours = round(sum(float(t.get("hours", 0)) for t in completed), 2)
+        completed_score = round(sum(calc_task_score(t) for t in completed), 2)
         total_hours = round(sum(float(t.get("hours", 0.0)) for t in m_tasks), 2)
         total_score = round(sum(calc_task_score(t) for t in m_tasks), 2)
         done_count = sum(1 for t in m_tasks if t.get("status") == "Done")
         active_count = len(m_tasks) - done_count
 
-        capacity_pct = round((total_score / capacity) * 100.0, 1)
-        hours_capacity_pct = round((total_hours / capacity) * 100.0, 1)
+        capacity_pct = round(active_hours / capacity * 100, 1)
+        hours_capacity_pct = capacity_pct
 
         member_stats.append(
             {
@@ -81,6 +87,13 @@ def compute_member_workloads(data: dict[str, Any]) -> dict[str, Any]:
                 "active_count": active_count,
                 "total_hours": total_hours,
                 "total_score": total_score,
+                "active_hours": active_hours,
+                "active_score": active_score,
+                "completed_hours": completed_hours,
+                "completed_score": completed_score,
+                "workload_ratio": active_score / capacity,
+                "remaining_capacity": round(max(0, capacity - active_hours), 2),
+                "excess_hours": round(max(0, active_hours - capacity), 2),
                 "capacity_pct": capacity_pct,
                 "hours_capacity_pct": hours_capacity_pct,
             }
@@ -97,28 +110,30 @@ def compute_member_workloads(data: dict[str, Any]) -> dict[str, Any]:
         else 0.0
     )
 
+    avg_ratio = sum(m["workload_ratio"] for m in member_stats) / len(member_stats) if member_stats else 0
     for m in member_stats:
-        is_over_capacity = m["capacity_pct"] > 100.0
-        is_over_avg = avg_score > 0 and m["total_score"] > avg_score * 1.25
-        is_under_avg = avg_score > 0 and m["total_score"] < avg_score * 0.75
-
+        is_over_capacity = m["active_hours"] > m["weekly_capacity"]
+        is_over_avg = avg_ratio > 0 and m["workload_ratio"] > avg_ratio * 1.25
+        is_under_avg = avg_ratio > 0 and m["workload_ratio"] < avg_ratio * 0.75
+        m["is_over_capacity"] = is_over_capacity
+        m["is_over_relative_workload"] = is_over_avg
         if is_over_capacity or is_over_avg:
             m["status"] = "Overload"
             m["status_class"] = "badge-danger"
             reasons = []
             if is_over_capacity:
-                reasons.append(f"kapasitas {m['capacity_pct']:.0f}% (>100%)")
+                reasons.append(f"kapasitas waktu {m['capacity_pct']:.0f}% (>100%)")
             if is_over_avg:
-                reasons.append("skor >125% rata-rata tim")
+                reasons.append("beban relatif >125% rata-rata tim")
             m["status_reason"] = " & ".join(reasons)
-        elif is_under_avg or (m["total_score"] == 0 and len(tasks) > 0):
+        elif is_under_avg:
             m["status"] = "Underload"
             m["status_class"] = "badge-warning"
-            m["status_reason"] = "skor di bawah 75% rata-rata tim"
+            m["status_reason"] = "beban relatif di bawah 75% rata-rata tim"
         else:
             m["status"] = "Seimbang"
             m["status_class"] = "badge-success"
-            m["status_reason"] = "dalam ambang batas normal"
+            m["status_reason"] = "beban aktif dalam ambang batas normal"
 
     total_tasks = len(tasks)
     todo_count = sum(1 for t in tasks if t.get("status") == "To Do")
@@ -130,8 +145,8 @@ def compute_member_workloads(data: dict[str, Any]) -> dict[str, Any]:
     overload_count = sum(1 for m in member_stats if m["status"] == "Overload")
 
     max_chart_value = max(
-        [m["total_score"] for m in member_stats]
-        + [m["total_hours"] for m in member_stats]
+        [m["active_score"] for m in member_stats]
+        + [m["active_hours"] for m in member_stats]
         + [m["weekly_capacity"] for m in member_stats]
         + [1.0]
     )
@@ -146,6 +161,9 @@ def compute_member_workloads(data: dict[str, Any]) -> dict[str, Any]:
             "progress_pct": progress_pct,
             "total_hours": total_hours_all,
             "total_score": total_score_all,
+            "active_hours": round(sum(m["active_hours"] for m in member_stats), 2),
+            "active_score": round(sum(m["active_score"] for m in member_stats), 2),
+            "fairness_index": calculate_fairness_index(data),
             "avg_score": avg_score,
             "avg_hours": avg_hours,
             "overload_count": overload_count,
@@ -155,148 +173,73 @@ def compute_member_workloads(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def suggest_redistribution(data: dict[str, Any]) -> dict[str, Any] | None:
+    """Evaluasi semua pasangan tugas/penerima; pilih peningkatan yang aman.
+
+    Prioritas: kurangi jam melebihi kapasitas, lalu maksimalkan fairness.
+    Hanya tugas To Do dipindah otomatis agar pekerjaan berjalan tidak terganggu.
     """
-    Menghasilkan rekomendasi pemindahan 1 tugas aktif (To Do / In Progress)
-    dari anggota yang overload / beban tertinggi ke anggota dengan skor terendah.
-    """
-    analysis = compute_member_workloads(data)
-    members = analysis["members"]
-    tasks = data.get("tasks", [])
-
-    if len(members) < 2 or not tasks:
+    members = compute_member_workloads(data)["members"]
+    if len(members) < 2:
         return None
-
-    overloaded = [m for m in members if m["status"] == "Overload"]
-    if not overloaded:
+    by_name = {m["name"]: m for m in members}
+    ratios = {m["name"]: m["workload_ratio"] for m in members}
+    before = _jain_index(list(ratios.values()))
+    if before is None:
         return None
-
-    # Urutkan anggota overload berdasarkan persentase kapasitas lalu total skor tertinggi
-    overloaded.sort(key=lambda m: (m["capacity_pct"], m["total_score"]), reverse=True)
-    # Penerima terbaik: skor terendah (tie-break persentase kapasitas terendah)
-    candidates_to = sorted(members, key=lambda m: (m["total_score"], m["capacity_pct"]))
-
-    for donor in overloaded:
-        recipient = next((m for m in candidates_to if m["name"] != donor["name"]), None)
-        if not recipient:
+    best = None
+    best_key = (0.0, 0.0)
+    for task in data.get("tasks", []):
+        donor = by_name.get(task.get("pic"))
+        if not donor or task.get("status") != "To Do":
             continue
-
-        movable_tasks = [
-            t
-            for t in tasks
-            if t.get("pic") == donor["name"] and t.get("status") != "Done"
-        ]
-        if not movable_tasks:
+        hours = float(task.get("hours", 0))
+        score = calc_task_score(task)
+        if hours <= 0 or score <= 0:
             continue
-
-        # Pilih tugas yang paling efektif menurunkan ketimpangan tanpa membuat penerima terlalu melonjak
-        target_gap = (donor["total_score"] - recipient["total_score"]) / 2.0
-        best_task = min(
-            movable_tasks,
-            key=lambda t: (
-                abs(calc_task_score(t) - target_gap),
-                calc_task_score(t),
-            ),
-        )
-        score = calc_task_score(best_task)
-        new_donor_score = round(donor["total_score"] - score, 2)
-        new_recipient_score = round(recipient["total_score"] + score, 2)
-
-        # Pastikan pemindahan benar-benar mengurangi selisih beban
-        old_gap = abs(donor["total_score"] - recipient["total_score"])
-        new_gap = abs(new_donor_score - new_recipient_score)
-        if new_gap >= old_gap and donor["capacity_pct"] <= 100.0:
-            continue
-
-        return {
-            "task_id": best_task["id"],
-            "task_title": best_task["title"],
-            "task_score": score,
-            "task_hours": float(best_task["hours"]),
-            "task_difficulty": best_task["difficulty"],
-            "from_member": donor["name"],
-            "to_member": recipient["name"],
-            "from_before": donor["total_score"],
-            "from_after": new_donor_score,
-            "from_cap_before": donor["capacity_pct"],
-            "from_cap_after": round((new_donor_score / donor["weekly_capacity"]) * 100.0, 1),
-            "to_before": recipient["total_score"],
-            "to_after": new_recipient_score,
-            "to_cap_before": recipient["capacity_pct"],
-            "to_cap_after": round((new_recipient_score / recipient["weekly_capacity"]) * 100.0, 1),
-            "reason": donor["status_reason"],
-        }
-
-    return None
+        for recipient in members:
+            if recipient["name"] == donor["name"]:
+                continue
+            new_to_hours = recipient["active_hours"] + hours
+            if new_to_hours > recipient["weekly_capacity"] + 1e-9:
+                continue
+            new_from_hours = donor["active_hours"] - hours
+            relief = donor["excess_hours"] - max(0, new_from_hours - donor["weekly_capacity"])
+            trial = ratios.copy()
+            trial[donor["name"]] = (donor["active_score"] - score) / donor["weekly_capacity"]
+            trial[recipient["name"]] = (recipient["active_score"] + score) / recipient["weekly_capacity"]
+            after = _jain_index(list(trial.values()))
+            if after is None:
+                continue
+            gain = after - before
+            # Jangan menurunkan fairness; izinkan fairness tetap jika overload turun.
+            if gain < -1e-9:
+                continue
+            key = (round(relief, 8), round(gain, 8))
+            if key <= best_key:
+                continue
+            best_key = key
+            best = {
+                "task_id": task["id"], "task_title": task["title"],
+                "task_score": score, "task_hours": hours,
+                "task_difficulty": task.get("difficulty", "Easy"),
+                "from_member": donor["name"], "to_member": recipient["name"],
+                "from_before": donor["active_score"],
+                "from_after": round(donor["active_score"] - score, 2),
+                "to_before": recipient["active_score"],
+                "to_after": round(recipient["active_score"] + score, 2),
+                "from_cap_before": donor["capacity_pct"],
+                "from_cap_after": round(new_from_hours / donor["weekly_capacity"] * 100, 1),
+                "to_cap_before": recipient["capacity_pct"],
+                "to_cap_after": round(new_to_hours / recipient["weekly_capacity"] * 100, 1),
+                "fairness_before": round(before, 2), "fairness_after": round(after, 2),
+                "reason": "Redistribusi aman: kapasitas penerima cukup dan fairness tidak turun.",
+            }
+    return best
 
 
 def suggest_any_balance_move(data: dict[str, Any]) -> dict[str, Any] | None:
-    """
-    Digunakan oleh aksi Auto-Balance di Tracker:
-    Pertama pakai rekomendasi overload; jika tidak ada overload ekstrem,
-    tetap cek apakah memindahkan tugas aktif dari skor tertinggi ke terendah
-    membuat distribusi lebih merata.
-    """
-    rec = suggest_redistribution(data)
-    if rec:
-        return rec
-
-    analysis = compute_member_workloads(data)
-    members = analysis["members"]
-    tasks = data.get("tasks", [])
-    if len(members) < 2 or not tasks:
-        return None
-
-    sorted_members = sorted(members, key=lambda m: (m["total_score"], m["capacity_pct"]))
-    recipient = sorted_members[0]
-    donor = sorted_members[-1]
-
-    if donor["name"] == recipient["name"]:
-        return None
-
-    old_gap = donor["total_score"] - recipient["total_score"]
-    if old_gap <= 1.0:
-        return None
-
-    movable_tasks = [
-        t for t in tasks if t.get("pic") == donor["name"] and t.get("status") != "Done"
-    ]
-    if not movable_tasks:
-        return None
-
-    best_task = None
-    best_new_gap = old_gap
-    for t in movable_tasks:
-        score = calc_task_score(t)
-        new_gap = abs((donor["total_score"] - score) - (recipient["total_score"] + score))
-        if new_gap < best_new_gap:
-            best_new_gap = new_gap
-            best_task = t
-
-    if not best_task:
-        return None
-
-    score = calc_task_score(best_task)
-    new_donor_score = round(donor["total_score"] - score, 2)
-    new_recipient_score = round(recipient["total_score"] + score, 2)
-
-    return {
-        "task_id": best_task["id"],
-        "task_title": best_task["title"],
-        "task_score": score,
-        "task_hours": float(best_task["hours"]),
-        "task_difficulty": best_task["difficulty"],
-        "from_member": donor["name"],
-        "to_member": recipient["name"],
-        "from_before": donor["total_score"],
-        "from_after": new_donor_score,
-        "from_cap_before": donor["capacity_pct"],
-        "from_cap_after": round((new_donor_score / donor["weekly_capacity"]) * 100.0, 1),
-        "to_before": recipient["total_score"],
-        "to_after": new_recipient_score,
-        "to_cap_before": recipient["capacity_pct"],
-        "to_cap_after": round((new_recipient_score / recipient["weekly_capacity"]) * 100.0, 1),
-        "reason": "menurunkan selisih skor beban antara anggota tertinggi dan terendah",
-    }
+    """Gunakan optimasi yang sama pada Dashboard dan Tracker."""
+    return suggest_redistribution(data)
 
 
 def execute_auto_balance(data: dict[str, Any], max_moves: int = 1) -> list[dict[str, Any]]:
@@ -557,6 +500,8 @@ def compute_peer_review_summary(data: dict[str, Any]) -> list[dict[str, Any]]:
             peer_score_100 = None
 
         m_tasks = [t for t in tasks if t.get("pic") == name]
+        
+        
         on_time_done = 0
         late_or_overdue = 0
         done_total = 0
@@ -660,20 +605,16 @@ def calculate_fairness_index(data: dict[str, Any]) -> float | None:
         ratio = workload / capacity
         workload_ratios.append(ratio)
 
-    total_ratio = sum(workload_ratios)
-    squared_sum = sum(
-        ratio ** 2 for ratio in workload_ratios
-    )
+    result = _jain_index(workload_ratios)
+    return round(result, 2) if result is not None else None
 
-    if squared_sum == 0:
+
+def _jain_index(ratios: list[float]) -> float | None:
+    """Nilai tanpa pembulatan agar pemilihan kandidat tidak bias."""
+    squared_sum = sum(ratio ** 2 for ratio in ratios)
+    if not ratios or squared_sum == 0:
         return None
-
-    fairness_index = (
-        total_ratio ** 2
-        / (len(workload_ratios) * squared_sum)
-    ) * 100
-
-    return round(fairness_index, 2)
+    return min(100.0, sum(ratios) ** 2 / (len(ratios) * squared_sum) * 100)
 
 
 def get_fairness_status(score: float | None) -> str:

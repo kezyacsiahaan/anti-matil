@@ -94,14 +94,24 @@
   </a>
 </section>
 
+<section class="card">
+  <div class="card-head"><h2 class="card-title">{{icon_scale}} Team Fairness Index</h2>
+    <span class="badge badge-paper">{{fairness_label}}</span></div>
+  <div class="kpi-big">{{fairness_score}} / 100</div>
+  <div class="progress-track" style="height:12px;margin:12px 0"><div class="progress-fill fill-sage" style="width:{{fairness_width}}%"></div></div>
+  <p>Jain's Fairness Index mengukur pemerataan skor tugas aktif relatif terhadap kapasitas anggota. Skor tinggi tidak menjamin kapasitas mencukupi.</p>
+  <p><strong>{{fairness_preview}}</strong></p>
+  <p style="font-size:12px;color:var(--ink-muted)">Estimasi semua tugas aktif dibanding kapasitas mingguan; belum memfilter berdasarkan minggu deadline. Tugas In Progress dan Done tidak dipindah otomatis.</p>
+</section>
+
 {{banner_html}}
 
 <section class="card">
   <div class="card-head">
     <h2 class="card-title">{{icon_scale}} Jam vs Skor Beban &amp; Kapasitas</h2>
     <div class="legend">
-      <span><span class="legend-dot" style="background:var(--sky);"></span>Estimasi Jam</span>
-      <span><span class="legend-dot" style="background:var(--ink);"></span>Skor (Jam &times; Bobot)</span>
+      <span><span class="legend-dot" style="background:var(--sky);"></span>Estimasi Jam Aktif</span>
+      <span><span class="legend-dot" style="background:var(--ink);"></span>Skor Aktif (Jam &times; Bobot)</span>
       <span><span class="legend-dot" style="background:var(--sage);"></span>Kapasitas Aman</span>
       <span><span class="legend-dot" style="background:var(--bay);"></span>Mendekati / Overload</span>
     </div>

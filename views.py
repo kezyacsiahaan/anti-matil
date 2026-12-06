@@ -15,6 +15,7 @@ from logic import (
     compute_peer_review_summary,
     compute_schedule_analysis,
     get_difficulty_weight,
+    get_fairness_status,
     is_task_on_time,
     suggest_any_balance_move,
     suggest_redistribution,
@@ -105,7 +106,7 @@ def build_mascot_context(data: dict[str, Any] | None) -> tuple[str, str, str]:
         tips.append(greeting)
     elif rec:
         mood_cls = "mood-warn"
-        greeting = f"Meow! {rec['from_member']} lagi overload ({rec['from_cap_before']:.0f}%). Pindahin 1 tugas ke {rec['to_member']} yuk!"
+        greeting = f"Meow! Pembagian tugas {rec['from_member']} bisa diperbaiki. Pindahin 1 tugas ke {rec['to_member']} yuk!"
         tips.append(greeting)
     elif s["overload_count"] > 0:
         mood_cls = "mood-warn"
@@ -115,7 +116,7 @@ def build_mascot_context(data: dict[str, Any] | None) -> tuple[str, str, str]:
         greeting = "Purr~ Semua tugas tim sudah 100% selesai! Keren banget!"
         tips.append(greeting)
     else:
-        greeting = f"Purr~ Beban tim seimbang! Progres sekarang {s['progress_pct']:.0f}%."
+        greeting = f"Purr~ Tidak ada overload terdeteksi! Progres sekarang {s['progress_pct']:.0f}%."
         tips.append(greeting)
 
     if sched["best_windows"]:
@@ -212,6 +213,7 @@ def render_team_page(
             {
                 "task_count": 0,
                 "done_count": 0,
+                "active_hours": 0.0,
                 "total_hours": 0.0,
                 "total_score": 0.0,
                 "capacity_pct": 0.0,
@@ -250,8 +252,8 @@ def render_team_page(
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; font-weight:800;">
-            <span style="color:var(--ink-muted);">Beban Terpakai</span>
-            <span>{fmt_num(st['total_score'])} / {fmt_num(m['weekly_capacity'])} ({st['capacity_pct']:.0f}%)</span>
+            <span style="color:var(--ink-muted);">Jam Aktif Terpakai</span>
+            <span>{fmt_num(st['active_hours'])}j / {fmt_num(m['weekly_capacity'])} ({st['capacity_pct']:.0f}%)</span>
           </div>
           <div class="progress-track" style="height:11px;">
             <div class="progress-fill {cap_fill}" style="width:{cap_w:.1f}%"></div>
@@ -336,7 +338,7 @@ def render_dashboard_page(
         banner_html = f"""
         <div class="banner banner-bay">
           <div class="banner-chips">
-            <span class="badge badge-danger">{ICON_BOLT} {esc(rec['from_member'])} Overload ({rec['from_cap_before']:.0f}%)</span>
+            <span class="badge badge-danger">{ICON_BOLT} {esc(rec['from_member'])} ({rec['from_cap_before']:.0f}% kapasitas)</span>
             <span>Pindah <strong>&ldquo;{esc(rec['task_title'])}&rdquo;</strong> ({fmt_num(rec['task_score'])} pts) &rarr; <strong>{esc(rec['to_member'])}</strong></span>
             <span class="badge badge-paper">{fmt_num(rec['from_before'])} &rarr; {fmt_num(rec['from_after'])}</span>
           </div>
@@ -353,7 +355,7 @@ def render_dashboard_page(
         <div class="banner banner-bay">
           <div class="banner-chips">
             <span class="badge badge-danger">{ICON_BOLT} {s['overload_count']} Overload</span>
-            <span>Semua tugas anggota tersebut sudah Done.</span>
+            <span>Belum ada pemindahan tugas To Do yang aman dan memperbaiki distribusi.</span>
           </div>
           <a href="/tracker" class="btn btn-outline btn-sm">Lihat Tracker</a>
         </div>
@@ -363,7 +365,7 @@ def render_dashboard_page(
         <div class="banner banner-sage">
           <div class="banner-chips">
             <span class="badge badge-paper">{ICON_SPARK} Tim Seimbang</span>
-            <strong>Beban kerja seluruh anggota dalam batas kapasitas.</strong>
+            <strong>Tidak ada overload terdeteksi; cek indeks pemerataan untuk detail.</strong>
           </div>
           <a href="/tracker" class="btn btn-outline btn-sm">Buka Tracker</a>
         </div>
@@ -373,8 +375,8 @@ def render_dashboard_page(
     wl_cards = ""
     if members:
         for m in members:
-            h_w = min(100.0, (m["total_hours"] / max_val) * 100.0) if max_val else 0.0
-            sc_w = min(100.0, (m["total_score"] / max_val) * 100.0) if max_val else 0.0
+            h_w = min(100.0, (m["active_hours"] / max_val) * 100.0) if max_val else 0.0
+            sc_w = min(100.0, (m["active_score"] / max_val) * 100.0) if max_val else 0.0
             cap_w = min(100.0, m["capacity_pct"])
             cap_fill = "fill-ink" if m["capacity_pct"] > 100.0 else ("fill-bay" if m["capacity_pct"] >= 80.0 else "fill-sage")
             is_ov = "is-overload" if m["status"] == "Overload" else ""
@@ -398,12 +400,12 @@ def render_dashboard_page(
               <div class="bar-row">
                 <span style="color:var(--ink-muted);">Jam</span>
                 <div class="progress-track"><div class="progress-fill fill-sky" style="width:{h_w:.1f}%"></div></div>
-                <div class="bar-num">{fmt_num(m['total_hours'])} jam</div>
+                <div class="bar-num">{fmt_num(m['active_hours'])} jam</div>
               </div>
               <div class="bar-row">
                 <span style="color:var(--ink-muted);">Skor</span>
                 <div class="progress-track"><div class="progress-fill fill-ink" style="width:{sc_w:.1f}%"></div></div>
-                <div class="bar-num">{fmt_num(m['total_score'])} pts</div>
+                <div class="bar-num">{fmt_num(m['active_score'])} pts</div>
               </div>
               <div class="bar-row">
                 <span style="color:var(--ink-muted);">Kapasitas</span>
@@ -420,8 +422,19 @@ def render_dashboard_page(
     prog_w = (s["in_progress_count"] / s["total_tasks"] * 100.0) if s["total_tasks"] else 0.0
     todo_w = (s["todo_count"] / s["total_tasks"] * 100.0) if s["total_tasks"] else 0.0
 
+    fairness = s["fairness_index"]
+    fairness_label = get_fairness_status(fairness)
+    preview = "Tidak ada rekomendasi pemindahan aman saat ini."
+    if rec:
+        preview = (f"Simulasi 1 pemindahan: {rec['fairness_before']:.2f} → "
+                   f"{rec['fairness_after']:.2f} / 100. "
+                   f"Kapasitas penerima: {rec['to_cap_before']:.0f}% → {rec['to_cap_after']:.0f}%.")
     content = render_template(
         "dashboard.html",
+        fairness_score=f"{fairness:.2f}" if fairness is not None else "—",
+        fairness_label=esc(fairness_label),
+        fairness_width=fairness or 0,
+        fairness_preview=esc(preview),
         icon_spark=ICON_SPARK,
         icon_tracker=ICON_TRACKER,
         icon_cal=ICON_CAL,
@@ -436,9 +449,9 @@ def render_dashboard_page(
         in_progress_count=s["in_progress_count"],
         bal_card_cls="is-bay" if s["overload_count"] else "",
         bal_big=f"{s['overload_count']} Overload" if s["overload_count"] else "Seimbang",
-        total_hours=fmt_num(s["total_hours"]),
-        total_score=fmt_num(s["total_score"]),
-        bal_pill=f'<span class="badge badge-paper">Rata-rata {fmt_num(s["avg_score"])} pts</span>' if members else "",
+        total_hours=fmt_num(s["active_hours"]),
+        total_score=fmt_num(s["active_score"]),
+        bal_pill=f'<span class="badge badge-paper">Beban aktif</span>' if members else "",
         slot_main=slot_main,
         slot_pill=slot_pill,
         slot_extra=slot_extra,
@@ -477,7 +490,7 @@ def render_tracker_page(
             </form>
             <form method="POST" action="/tasks/autobalance" style="margin:0">
               <input type="hidden" name="mode" value="full">
-              <button type="submit" class="btn btn-sage btn-sm">Ratakan Semua</button>
+              <button type="submit" class="btn btn-sage btn-sm">Optimalkan (maks. 5)</button>
             </form>
           </div>
         </div>
@@ -486,8 +499,8 @@ def render_tracker_page(
         ab_html = f"""
         <div class="banner banner-sage">
           <div class="banner-chips">
-            <span class="badge badge-paper">{ICON_SPARK} Optimal</span>
-            <strong>Distribusi tugas aktif sudah seimbang.</strong>
+            <span class="badge badge-paper">{ICON_SPARK} Cek Distribusi</span>
+            <strong>Tidak ada pemindahan tugas To Do yang memenuhi batas kapasitas dan memperbaiki distribusi.</strong>
           </div>
         </div>
         """
