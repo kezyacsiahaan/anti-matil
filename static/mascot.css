@@ -1,0 +1,265 @@
+/* ==========================================================================
+   Cungpruy — maskot kucing interaktif ANTI MATIL (karya asli, commit 41d1127)
+   Blok 1 disalin apa adanya dari static/style.css (aplikasi lama).
+   Blok 2 menambahkan versi "mini" (ilustrasi inline) dan penyesuaian 2.0.
+   ========================================================================== */
+
+/* --- Blok 1: salinan asli -------------------------------------------------- */
+/* --- MASKOT KUCING INTERAKTIF (CUNGPRUY) --- */
+@keyframes catBreathe {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50%      { transform: translateY(-4px) scale(1.015); }
+}
+@keyframes catTailWag {
+  0%, 100% { transform: rotate(-6deg); }
+  50%      { transform: rotate(9deg); }
+}
+@keyframes catEarTwitch {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  92%           { transform: rotate(-10deg); }
+  96%           { transform: rotate(4deg); }
+}
+@keyframes catBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96%           { transform: scaleY(0.1); }
+}
+@keyframes catBoing {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.12, 0.9) translateY(-7px); }
+  60%  { transform: scale(0.95, 1.07) translateY(-2px); }
+  100% { transform: scale(1); }
+}
+@keyframes heartRise {
+  0%   { opacity: 0; transform: translateY(6px) scale(0.6); }
+  25%  { opacity: 1; transform: translateY(-8px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-42px) scale(0.85); }
+}
+
+.cat-mascot {
+  position: fixed;
+  right: 22px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.cat-bubble, .cat-stage { pointer-events: auto; }
+
+.cat-bubble {
+  width: 248px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-shadow: 0 5px 0 rgba(81, 50, 41, 0.16);
+  position: relative;
+  transition: opacity 0.22s ease, transform 0.25s var(--ease-bounce);
+  transform-origin: bottom right;
+}
+.cat-mascot.mood-warn .cat-bubble { background: var(--bay); }
+.cat-mascot.mood-ok .cat-bubble { background: var(--paper); }
+
+.cat-bubble::after {
+  content: "";
+  position: absolute;
+  right: 34px;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border-right: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  transform: rotate(45deg);
+}
+.cat-bubble.is-hidden {
+  opacity: 0;
+  transform: translateY(8px) scale(0.92);
+  pointer-events: none;
+}
+.cat-bubble-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.cat-name-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sky);
+  border: 1px solid var(--ink);
+}
+.cat-close {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.cat-close:hover { opacity: 0.65; }
+.cat-msg {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+  margin-bottom: 9px;
+}
+.cat-bubble-actions {
+  display: flex;
+  gap: 6px;
+}
+.cat-action-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1.25px solid var(--ink);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-bounce), background 0.15s;
+}
+.cat-action-btn:hover {
+  background: var(--sage);
+  transform: translateY(-1px);
+}
+.cat-action-btn.is-pet {
+  background: var(--ink);
+  color: var(--canvas);
+}
+.cat-action-btn.is-pet:hover { background: #3d251e; }
+
+.cat-stage {
+  position: relative;
+  width: 98px;
+  height: 98px;
+}
+.cat-avatar-btn {
+  width: 98px;
+  height: 98px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 4px 0 rgba(81, 50, 41, 0.18));
+  transition: transform 0.25s var(--ease-bounce);
+}
+.cat-avatar-btn:hover { transform: translateY(-4px) scale(1.05); }
+.cat-svg {
+  width: 98px;
+  height: 98px;
+  overflow: visible;
+  animation: catBreathe 3.4s ease-in-out infinite;
+}
+.cat-mascot.is-boing .cat-avatar-btn { animation: catBoing 0.45s var(--ease-bounce); }
+.cat-tail { transform-origin: 87px 92px; animation: catTailWag 2.6s ease-in-out infinite; }
+.cat-ear-l { transform-origin: 36px 42px; animation: catEarTwitch 5.5s ease-in-out infinite; }
+.cat-ear-r { transform-origin: 80px 42px; animation: catEarTwitch 6.8s ease-in-out 1.4s infinite; }
+.cat-eyes-open { transform-origin: 58px 56px; animation: catBlink 4.6s ease-in-out infinite; transition: opacity 0.14s ease; }
+.cat-eyes-happy,
+.cat-eyes-star,
+.cat-eyes-shy,
+.cat-mouth-open { opacity: 0; transition: opacity 0.14s ease; }
+.cat-blush { opacity: 0.55; transition: opacity 0.2s ease; }
+
+/* Variasi ekspresi saat Cungpruy diklik / dielus */
+.cat-mascot.expr-happy .cat-eyes-open,
+.cat-mascot.expr-star .cat-eyes-open,
+.cat-mascot.expr-shy .cat-eyes-open { opacity: 0; }
+
+.cat-mascot.expr-happy .cat-eyes-happy { opacity: 1; }
+.cat-mascot.expr-star .cat-eyes-star { opacity: 1; }
+.cat-mascot.expr-star .cat-mouth-normal { opacity: 0; }
+.cat-mascot.expr-star .cat-mouth-open { opacity: 1; }
+.cat-mascot.expr-shy .cat-eyes-shy { opacity: 1; }
+
+.cat-mascot.expr-happy .cat-blush,
+.cat-mascot.expr-star .cat-blush,
+.cat-mascot.expr-shy .cat-blush { opacity: 1; }
+
+.cat-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.cat-particle {
+  position: absolute;
+  top: 6px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+  animation: heartRise 1s var(--ease-smooth) forwards;
+}
+
+@media (max-width: 640px) {
+  .cat-mascot { right: 12px; bottom: 12px; }
+  .cat-bubble { width: 215px; }
+  .cat-stage, .cat-avatar-btn, .cat-svg { width: 80px; height: 80px; }
+}
+
+/* --- Blok 2: Cungpruy mini (empty state, hero, fairness, jadwal) ------------ */
+.cat-mini {
+  --cat-size: 96px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--cat-size);
+  height: var(--cat-size);
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 0 rgba(81, 50, 41, 0.16));
+  transition: transform 0.25s var(--ease-bounce);
+}
+.cat-mini:hover { transform: translateY(-3px) scale(1.04); }
+.cat-mini:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 50%; }
+.cat-mini-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: catBreathe 3.4s ease-in-out infinite;
+}
+.cat-mini.is-boing { animation: catBoing 0.45s var(--ease-bounce); }
+.cat-mini .cat-particle { top: 0; }
+
+/* Ekspresi berlaku untuk widget maupun versi mini */
+.cat-mini.expr-happy .cat-eyes-open,
+.cat-mini.expr-star .cat-eyes-open,
+.cat-mini.expr-shy .cat-eyes-open { opacity: 0; }
+.cat-mini.expr-happy .cat-eyes-happy { opacity: 1; }
+.cat-mini.expr-star .cat-eyes-star { opacity: 1; }
+.cat-mini.expr-star .cat-mouth-normal { opacity: 0; }
+.cat-mini.expr-star .cat-mouth-open { opacity: 1; }
+.cat-mini.expr-shy .cat-eyes-shy { opacity: 1; }
+.cat-mini.expr-happy .cat-blush,
+.cat-mini.expr-star .cat-blush,
+.cat-mini.expr-shy .cat-blush { opacity: 1; }
+
+/* --- Penyesuaian aplikasi 2.0: jangan menghalangi navigasi / form ----------- */
+.cat-mascot { z-index: 35; }
+.cat-bubble .cat-msg { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .cat-mascot { right: 10px; bottom: 10px; }
+  .cat-stage, .cat-avatar-btn, .cat-svg { width: 64px; height: 64px; }
+  .cat-bubble { width: min(240px, calc(100vw - 24px)); }
+}
+/* Saat menu samping mobile terbuka, maskot mundur ke belakang */
+.nav-open .cat-mascot { opacity: 0; pointer-events: none; }
+@media print { .cat-mascot { display: none; } }
