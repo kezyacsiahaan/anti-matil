@@ -36,7 +36,7 @@ def week_label(week):
 def error_state(title, message, back_href='/'):
     actions = (link_button('Kembali', back_href, 'secondary', 'arrow-left') +
                link_button('Ke Dashboard', '/', 'primary', 'home'))
-    return (f'<div class="error-page"><span class="empty-icon tone-danger">{icon("alert", 24)}</span>'
+    return (f'<div class="error-page">{ui.cat_mini("shy", 110)}'
             f'<h1>{e(title)}</h1><p>{e(message)}</p><div class="row-actions">{actions}</div></div>')
 
 
@@ -90,38 +90,62 @@ def status_form(form, project_id, task, next_url=''):
 # Landing page
 # ===========================================================================
 
+# Ilustrasi timbangan melayang asli dari templates/dashboard.html (commit ff2b137).
+HERO_ART_SVG = (
+    '<svg class="hero-svg" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<path class="svg-blob-a" d="M248 34C284 48 308 88 298 130C288 172 246 198 198 198C150 198 94 184 74 146C54 108 78 52 122 34C166 16 212 20 248 34Z" fill="#D7D4B1"/>'
+    '<circle class="svg-blob-b" cx="84" cy="56" r="28" fill="#D8EBF9"/>'
+    '<circle class="svg-blob-c" cx="272" cy="166" r="22" fill="#FCE6B7"/>'
+    '<g class="svg-float">'
+    '<rect x="122" y="176" width="76" height="14" rx="7" fill="#513229"/>'
+    '<rect x="154" y="64" width="12" height="114" rx="6" fill="#513229"/>'
+    '<circle cx="160" cy="64" r="10" fill="#FCE6B7" stroke="#513229" stroke-width="3.5"/>'
+    '<g class="svg-tilt">'
+    '<line x1="78" y1="74" x2="242" y2="74" stroke="#513229" stroke-width="4.5" stroke-linecap="round"/>'
+    '<line x1="88" y1="76" x2="66" y2="122" stroke="#513229" stroke-width="2.5"/>'
+    '<line x1="88" y1="76" x2="110" y2="122" stroke="#513229" stroke-width="2.5"/>'
+    '<path d="M56 122H120C118 136 105 144 88 144C71 144 58 136 56 122Z" fill="#D8EBF9" stroke="#513229" stroke-width="3"/>'
+    '<rect x="70" y="102" width="36" height="18" rx="6" fill="#FAF8EE" stroke="#513229" stroke-width="2.5"/>'
+    '<line x1="78" y1="111" x2="98" y2="111" stroke="#513229" stroke-width="2.5" stroke-linecap="round"/>'
+    '<line x1="232" y1="76" x2="210" y2="122" stroke="#513229" stroke-width="2.5"/>'
+    '<line x1="232" y1="76" x2="254" y2="122" stroke="#513229" stroke-width="2.5"/>'
+    '<path d="M200 122H264C262 136 249 144 232 144C215 144 202 136 200 122Z" fill="#FCE6B7" stroke="#513229" stroke-width="3"/>'
+    '<rect x="214" y="100" width="36" height="20" rx="6" fill="#FAF8EE" stroke="#513229" stroke-width="2.5"/>'
+    '<path d="M225 110L230 114L239 105" stroke="#513229" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    '</g>'
+    '</g>'
+    '<g class="svg-float-alt">'
+    '<rect x="212" y="22" width="66" height="26" rx="13" fill="#FAF8EE" stroke="#513229" stroke-width="2.5"/>'
+    '<circle cx="226" cy="35" r="5" fill="#D7D4B1" stroke="#513229" stroke-width="2"/>'
+    '<line x1="237" y1="35" x2="266" y2="35" stroke="#513229" stroke-width="2.5" stroke-linecap="round"/>'
+    '</g>'
+    '<g class="svg-sparkle">'
+    '<path d="M46 82L49 91L58 94L49 97L46 106L43 97L34 94L43 91L46 82Z" fill="#513229"/>'
+    '</g>'
+    '<g class="svg-sparkle-delay">'
+    '<path d="M286 78L288.5 85L295.5 87.5L288.5 90L286 97L283.5 90L276.5 87.5L283.5 85L286 78Z" fill="#513229"/>'
+    '</g>'
+    '</svg>'
+)
+
+
 def landing_page():
     nav = (f'<header class="landing-nav">{ui.brand()}<nav aria-label="Landing">'
            '<a href="#fitur">Fitur</a><a href="#cara-kerja">Cara kerja</a></nav>'
            f'<div class="row-actions">{link_button("Masuk", "/login", "ghost")}'
            f'{link_button("Daftar", "/register", "primary")}</div></header>')
 
-    preview_members = [('Nadia', 62, 'Seimbang', 'success'), ('Raka', 71, 'Seimbang', 'success'),
-                       ('Sekar', 58, 'Seimbang', 'success')]
-    member_rows = ''.join(
-        f'<div class="preview-member">{avatar(n, "sm")}<span>{n}</span>{progress(pct)}'
-        f'{badge(s, tone)}</div>' for n, pct, s, tone in preview_members)
-    heat = ''.join(f'<span style="--level:{lvl}"></span>' for lvl in
-                   [0.2, .6, 1, 1, .6, .2, 0, .6, 1, 1, 1, .6, .2, .2, 0, .2, .6, 1, .6, .2, 0])
-    preview = (
-        '<div class="preview" aria-label="Contoh tampilan Fairness Analytics" role="img">'
-        '<div class="preview-bar"><span></span><span></span><span></span></div>'
-        '<div class="preview-body"><div class="preview-gauge">'
-        f'{ring(94, 96, "success", "94")}<div><small>Team Fairness Index</small>'
-        f'<strong>Well Balanced</strong><p>Beban aktif tersebar merata.</p></div></div>'
-        f'{member_rows}<div class="preview-heat"><small>Waktu rapat terbaik · Rabu 15:00</small>'
-        f'<div class="heat-mini">{heat}</div></div></div></div>')
-
     hero = (
         '<section class="hero"><div class="hero-copy">'
-        f'{badge("Untuk tugas kelompok mahasiswa", "accent", "users")}'
+        f'<span class="hero-tag">{icon("sparkles", 14)} Untuk tugas kelompok mahasiswa</span>'
         '<h1>Kerja kelompok yang adil, <span>tanpa ada yang matil.</span></h1>'
-        '<p class="hero-lead">ANTI MATIL membantu timmu membagi tugas secara objektif, menemukan waktu rapat '
-        'yang cocok untuk semua, dan melihat kontribusi setiap anggota dalam satu workspace.</p>'
+        '<p class="hero-lead">ANTI MATIL membantu timmu membagi tugas secara objektif (jam &times; kesulitan), '
+        'menemukan waktu rapat yang cocok untuk semua, dan melihat kontribusi setiap anggota dalam satu workspace.</p>'
         f'<div class="row-actions">{link_button("Daftar gratis", "/register", "primary btn-lg", "arrow-right")}'
         f'{link_button("Masuk ke akun", "/login", "secondary btn-lg")}</div>'
         '<p class="hero-note">Gratis · Tanpa iklan · Dibuat di Fasilkom UI untuk DDP1</p></div>'
-        f'{preview}</section>')
+        f'<div class="hero-art">{HERO_ART_SVG}<div class="hero-cat">{ui.cat_mini("", 128)}'
+        '<span class="hero-cat-tag">Hai, aku Cungpruy!</span></div></div></section>')
 
     features = [
         ('scale', 'Fairness Analytics',
@@ -181,14 +205,18 @@ def auth_page(register, message=''):
     benefits = ['Pembagian tugas yang transparan', 'Waktu rapat dari kalender semua anggota',
                 'Kontribusi tim yang terukur, bukan tebak-tebakan']
     benefit_items = ''.join(f'<li>{icon("check", 16)}{b}</li>' for b in benefits)
+    error_cat = (f'<div class="auth-alert">{ui.cat_mini("shy", 56)}{ui.alert(message)}</div>' if message else '')
     return (
         '<div class="auth">'
-        f'<section class="auth-panel">{ui.brand()}<div><h2>Fair work.<br>Better teamwork.</h2>'
+        f'<section class="auth-panel">{ui.brand()}<div><span class="hero-tag">{icon("sparkles", 14)} ANTI MATIL</span>'
+        f'<h2>Fair work.<br>Better teamwork.</h2>'
         f'<p>Kerja bareng, bagi beban dengan adil.</p><ul class="check-list">{benefit_items}</ul></div>'
+        f'<div class="auth-cat">{ui.cat_mini("happy" if register else "", 150)}'
+        f'<p class="auth-cat-say">{"Meow~ Selamat bergabung!" if register else "Meow~ Cungpruy kangen timmu!"}</p></div>'
         '<p class="auth-foot">ANTI MATIL · DDP1 Fasilkom UI</p></section>'
         f'<section class="auth-form"><div class="auth-card"><a class="back-link" href="/">{icon("arrow-left", 16)}Beranda</a>'
         f'<h1>{title}</h1><p class="page-subtitle">{subtitle}</p>'
-        f'{ui.alert(message) if message else ""}'
+        f'{error_cat}'
         f'<form method="post" action="{path}" class="stack">{fields}'
         f'{button("Daftar" if register else "Login", "primary btn-block btn-lg")}</form>'
         f'<p class="auth-switch">{switch}</p></div></section></div>')
@@ -258,7 +286,20 @@ def dashboard_page(user, summaries, today_events, meetings, form, today):
     actions = (link_button('Tambah jadwal', '/calendar?add=1', 'secondary', 'calendar') + add_task_menu +
                open_button('modal-join', 'Gabung', 'secondary', 'login') +
                open_button('modal-create', 'Project baru', 'primary', 'plus'))
-    header = page_header(f'{greeting()}, {first_name}', f'{day_text} · {e(summary_text)}', actions)
+    overdue = [x for x in active if (ui.to_date(x[1]['deadline']) or today) < today]
+    cat_expr = 'shy' if overdue else ('happy' if my_tasks and not active else '')
+    header = ('<section class="dash-hero">' +
+              page_header(f'{greeting()}, {first_name}', f'{day_text} · {e(summary_text)}', actions,
+                          eyebrow='Dashboard pribadi') +
+              f'<div class="dash-hero-cat">{ui.cat_mini(cat_expr, 112)}</div></section>')
+    cat_lines = [f'Meow~ {greeting()}, {first_name}! {summary_text}']
+    if overdue:
+        cat_lines.append(f'Ada {len(overdue)} tugas terlambat nih. Yuk kerjain yang paling dekat dulu!')
+    elif due_soon:
+        cat_lines.append(f'{len(due_soon)} tugas jatuh tempo minggu ini. Cungpruy temenin ya!')
+    if today_events:
+        cat_lines.append(f'Hari ini kamu punya {len(today_events)} kegiatan di kalender.')
+    header += ui.cat_say(cat_lines, 'warn' if overdue else 'ok', cat_expr)
 
     stats = ('<div class="stats">' +
              stat('Project aktif', len(summaries), icon_name='folder') +
@@ -518,7 +559,11 @@ def calendar_page(events, week, ready, form, today, auto_add=False):
     add_modal = modal('modal-event-new', 'Tambah jadwal', add_form, f'Minggu {week_label(week)}')
     if auto_add:
         add_modal = add_modal.replace('<dialog', '<dialog data-autoopen', 1)
-    return (header + banner + card(body=toolbar + grid, cls='cal-card') + add_modal + modals +
+    cal_say = (['Purr~ Ketersediaan minggu ini sudah dikonfirmasi. Tim bisa cari waktu rapat!'] if ready else
+               ['Meow~ Jangan lupa konfirmasi ketersediaan minggu ini ya, biar Schedule Matcher menghitungmu.'])
+    cal_say.append('Klik area kosong di kalender untuk menambah jadwal dengan cepat.')
+    return (ui.cat_say(cal_say, 'ok' if ready else 'warn', 'happy' if ready else '') +
+            header + banner + card(body=toolbar + grid, cls='cal-card') + add_modal + modals +
             f'<script type="application/json" id="calendar-data">{data_json}</script>')
 
 
@@ -706,6 +751,7 @@ def task_card(ctx, t):
                      deadline_tone(t['deadline'], done, today), 'clock')
     status = status_form(ctx['form'], ctx['p']['id'], t) if can_update else ui.status_badge(t['status'])
     mine = ' is-mine' if t['pic'] == ctx['mine'] else ''
+    mine += {'To Do': ' st-todo', 'In Progress': ' st-progress', 'Done': ' st-done'}.get(t['status'], '')
     return (f'<article class="task-card{mine}"><div class="task-card-top"><h3>{e(t["title"])}</h3>{menu}</div>{desc}'
             f'<div class="task-meta">{ui.difficulty_badge(t["difficulty"])}<span class="meta">{icon("clock", 14)}{ui.hours(t["hours"])} jam</span>{deadline}</div>'
             f'<div class="task-card-foot"><span class="assignee">{avatar(t["pic"], "xs")}<span class="truncate">{e(display_name(t["pic"]))}</span></span>'
@@ -812,9 +858,11 @@ def fairness_tab(ctx):
     members = stats['members']
     overload = sum(1 for m in members if m['status'] == 'Overload')
     underload = sum(1 for m in members if m['status'] == 'Underload')
+    cat_expr = {'Well Balanced': 'happy', 'High Imbalance': 'shy'}.get(status, '')
 
     hero = (
-        '<section class="card fair-hero">' + gauge(f, tone) +
+        '<section class="card fair-hero"><div class="fair-gauge">' + gauge(f, tone) +
+        f'<div class="fair-cat">{ui.cat_mini(cat_expr, 92)}</div></div>' +
         f'<div class="fair-copy"><p class="eyebrow">Team Fairness Index {tip("Jains Fairness Index: 100 berarti rasio beban/kapasitas semua anggota sama. Semakin rendah, semakin timpang.")}</p>'
         f'<h2>{badge(status, tone)}</h2><p class="fair-lead">{fairness_explanation(status)}</p>'
         '<p class="muted">Dihitung dari skor aktif (jam × bobot kesulitan) dibagi kapasitas tiap anggota. '
@@ -891,7 +939,18 @@ def fairness_tab(ctx):
         '≥ 90 Well Balanced, 70–89 Needs Improvement, &lt; 70 High Imbalance.</dd>'
         '<dt>Auto-Balance</dt><dd>Mengevaluasi setiap tugas To Do dan setiap calon penerima. Prioritas: kurangi jam overload, '
         'lalu naikkan fairness. Tugas In Progress dan Done tidak dipindahkan.</dd></dl></details>')
-    return hero + f'<div class="fair-grid">{distribution}<div class="stack-lg">{balance}</div></div>' + explain
+    cat_lines = [{'Well Balanced': f'Purr~ Fairness Index {f}: beban tim sudah seimbang. Keren!',
+                  'Needs Improvement': f'Hmm, Fairness Index {f}. Ada ketimpangan ringan, cek anggota dengan beban tertinggi ya.',
+                  'High Imbalance': f'Meow! Fairness Index {f}: beban menumpuk di sebagian anggota.'}
+                 .get(status, 'Belum ada tugas aktif, jadi Cungpruy belum bisa menilai keadilan beban.')]
+    if overload:
+        cat_lines.append(f'Ada {overload} anggota overload nih.')
+    if x:
+        cat_lines.append(f'Saran Auto-Balance: pindahkan "{x["task_title"]}" ke {display_name(x["to_member"])} '
+                         f'(fairness {x["fairness_before"]} → {x["fairness_after"]}).')
+    mood = 'warn' if (overload or status == 'High Imbalance') else 'ok'
+    return (ui.cat_say(cat_lines, mood, cat_expr) + hero +
+            f'<div class="fair-grid">{distribution}<div class="stack-lg">{balance}</div></div>' + explain)
 
 
 # --- Schedule Matcher ------------------------------------------------------------
@@ -966,7 +1025,8 @@ def schedule_tab(ctx):
                                    cls='inline-form')
             elif hero:
                 book = f'<p class="hint">{icon("lock", 14)} Owner dapat menjadwalkan rapat di waktu ini.</p>'
-        head = f'<span class="eyebrow">{icon("sparkles", 14)} Waktu terbaik</span>' if hero else ''
+        head = (f'<div class="slot-hero-head"><span class="eyebrow">{icon("sparkles", 14)} Waktu terbaik</span>'
+                f'{ui.cat_mini("star" if everyone else "", 64)}</div>') if hero else ''
         # Daftar nama anggota yang tersedia (hanya status, tanpa detail kegiatan)
         avatars = avatar_stack(names[u] for u in free)
         return (f'<div class="slot{" slot-hero" if hero else ""}">{head}<div class="slot-main"><div>'
@@ -991,6 +1051,17 @@ def schedule_tab(ctx):
             rec += ('<p class="group-label">Alternatif parsial ' +
                     tip('Waktu ketika sebagian besar anggota tersedia. Rapat hanya bisa dijadwalkan otomatis jika semua tersedia.') +
                     '</p>' + ''.join(slot_card(*x) for x in alternatives))
+    if not ready:
+        sched_say = ['Belum ada anggota yang konfirmasi jadwal minggu ini. Isi My Calendar dulu ya!']
+    elif not full and not partial:
+        sched_say = ['Meow… belum ada waktu yang cocok. Coba durasi lebih pendek atau minggu lain.']
+    else:
+        d0, s0, f0 = full[0] if full else partial[0]
+        who = 'semua anggota kosong' if len(f0) == n else f'{len(f0)}/{n} anggota kosong'
+        sched_say = [f'Rapat yuk hari {DAYS[d0]} jam {clock(s0)}–{clock(s0 + duration)} ({who})!']
+    if len(ready) < n:
+        sched_say.append(f'{n - len(ready)} anggota belum konfirmasi ketersediaan minggu ini.')
+    rec = ui.cat_say(sched_say, 'ok' if full else 'warn', 'star' if full else '') + rec
     recommendations = card('Rekomendasi waktu rapat', rec, subtitle=f'Durasi {duration} menit · diutamakan jam 08.00–18.00, satu opsi per hari', icon_name='sparkles')
 
     # --- heatmap (setiap sel = 30 menit)
