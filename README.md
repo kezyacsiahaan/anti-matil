@@ -1,99 +1,208 @@
-# ANTI MATIL — Group Project Workload & Schedule Balancer
+# ANTI MATIL
 
-Aplikasi web ringan untuk membagi beban kerja tugas kelompok secara objektif dan menyelaraskan jadwal rapat tim, dibangun **hanya menggunakan Python standard library (`http.server`) dan HTML/CSS internal** tanpa framework eksternal.
+### Group Project Workload & Schedule Balancer
 
-## Cara Menjalankan
+**Pembagian tugas lebih adil, jadwal lebih selaras, kolaborasi lebih terarah.**
 
-Aplikasi utama adalah **workspace multi-user** (`web_workspace.py`):
+![Python](https://img.shields.io/badge/Python-Standard%20Library-3776AB)
+![SQLite](https://img.shields.io/badge/Database-SQLite-003B57)
+![Frontend](https://img.shields.io/badge/Frontend-HTML%20%7C%20CSS%20%7C%20JS-F4A261)
+
+Proyek akhir Dasar-Dasar Pemrograman 1 — Fakultas Ilmu Komputer, Universitas Indonesia.
+
+## 1. Latar Belakang
+
+Dalam tugas kelompok, jumlah tugas yang sama belum tentu mencerminkan beban yang sama. Tingkat kesulitan, durasi pengerjaan, kapasitas waktu, dan jadwal setiap anggota berbeda. Ketimpangan tersebut dapat menyebabkan sebagian anggota kewalahan, sementara anggota lain memiliki beban yang lebih ringan. Koordinasi rapat juga menjadi sulit ketika jadwal kuliah tidak selaras.
+
+ANTI MATIL menggabungkan pengelolaan tugas, analisis pemerataan beban, pencocokan jadwal, dan evaluasi antaranggota dalam satu workspace. Aplikasi membantu tim mengambil keputusan berdasarkan data, tanpa menghilangkan kebutuhan komunikasi dan kesepakatan bersama.
+
+## 2. Fitur Utama
+
+| Fitur | Deskripsi |
+| --- | --- |
+| Authentication | Registrasi, login, logout, dan sesi pengguna. |
+| Multi-project workspace | Membuat dan bergabung dengan beberapa project menggunakan kode undangan. |
+| Personal dashboard | Ringkasan tugas pribadi, progres, jadwal, rapat, dan deadline. |
+| Task management | Pengelolaan PIC, estimasi durasi, kesulitan, deadline, serta status To Do, In Progress, dan Done. |
+| Fairness analytics | Analisis beban berbobot, pemakaian kapasitas, dan Jain's Fairness Index. |
+| Advanced Auto-Balance | Rekomendasi perpindahan tugas berdasarkan kapasitas dan pemerataan. |
+| Personal calendar | Aktivitas rutin mingguan dan aktivitas satu kali, pemeriksaan bentrok, serta konfirmasi ketersediaan. |
+| Smart Schedule Matcher | Rekomendasi waktu rapat berdasarkan ketersediaan anggota sepanjang durasi yang dipilih. |
+| Meeting booking | Pencatatan rapat yang disepakati ke kalender anggota. |
+| Discussion | Ruang diskusi dengan waktu pengiriman pesan. |
+| Peer review | Evaluasi kontribusi, komunikasi, dan ketepatan waktu antaranggota. |
+| Cungpruy | Maskot kucing interaktif yang menjadi bagian dari identitas visual aplikasi. |
+
+## 3. Keunikan Solusi dan Algoritma
+
+### Weighted Workload
+
+Beban tugas dihitung berdasarkan estimasi waktu dan tingkat kesulitan, bukan hanya jumlah tugas.
+
+$$W_t = h_t \\times d_t$$
+
+| Kesulitan | Bobot |
+| --- | ---: |
+| Easy | 1.0 |
+| Medium | 1.5 |
+| Hard | 2.0 |
+
+Sebagai contoh, tugas Hard berdurasi 3 jam memiliki skor beban 6, tetapi tetap menggunakan 3 jam kapasitas waktu. Kedua ukuran ini tidak dipertukarkan.
+
+Persentase pemakaian kapasitas dihitung dengan membandingkan total estimasi jam tugas aktif dengan kapasitas mingguan anggota. Kapasitas ditentukan secara manual per project; tidak otomatis disimpulkan dari kalender.
+
+### Jain's Fairness Index
+
+Untuk anggota ke-i, rasio beban adalah skor tugas aktif dibagi kapasitas anggota. Dengan n anggota dan rasio x, indeks dihitung sebagai berikut:
+
+$$J = 100 \\times \\frac{(\\sum_{i=1}^{n}x_i)^2}{n\\sum_{i=1}^{n}x_i^2}$$
+
+Contoh: rasio beban 1, 1, 1 menghasilkan indeks 100; rasio 2, 1, 0 menghasilkan indeks 60. Semakin tinggi nilai, semakin merata distribusi relatif tersebut. Indeks 100 tidak otomatis berarti seluruh anggota memiliki kapasitas yang cukup. Ketika tidak terdapat beban aktif, indeks tidak ditampilkan sebagai nilai pemerataan.
+
+### Capacity-Aware Auto-Balance
+
+Algoritma menggunakan pendekatan greedy untuk mengevaluasi alternatif perpindahan tugas:
+
+1. Identifikasi beban aktif dan kapasitas setiap anggota.
+2. Evaluasi tugas berstatus To Do dan calon penerimanya.
+3. Singkirkan alternatif yang melampaui kapasitas penerima atau menurunkan fairness.
+4. Prioritaskan pengurangan overload, kemudian peningkatan fairness.
+5. Sajikan rekomendasi yang dapat diterapkan oleh pemilik project.
+
+Tugas In Progress dan Done tidak dipindahkan otomatis. Optimasi menggunakan maksimal lima langkah greedy dan tidak menjamin optimum global.
+
+### Smart Schedule Matching
+
+Aplikasi menelusuri kandidat waktu mulai dalam interval 30 menit pada rentang 07.00–22.00. Ketersediaan orang yang sama diperiksa sepanjang durasi rapat, bukan hanya pada awal slot. Anggota yang belum mengonfirmasi ketersediaan tidak dianggap otomatis kosong. Informasi yang dibagikan kepada tim berupa free/busy, bukan judul aktivitas pribadi. Slot yang tersedia untuk seluruh anggota dapat digunakan untuk booking rapat.
+
+## 4. Alur Penggunaan
+
+```mermaid
+flowchart TD
+    A[Daftar atau login] --> B[Personal dashboard]
+    B --> C[Buat atau gabung project]
+    C --> D[Kelola tugas dan anggota]
+    D --> E[Analisis fairness]
+    E --> F[Review rekomendasi Auto-Balance]
+    B --> G[Isi kalender pribadi]
+    G --> H[Konfirmasi ketersediaan]
+    C --> I[Schedule matcher]
+    H --> I
+    I --> J[Booking rapat]
+    C --> K[Diskusi dan peer review]
+```
+
+## 5. Identitas Visual dan UI/UX
+
+Pengembangan terbaru mengadaptasi kembali identitas editorial-playful dari desain awal tim ke antarmuka multi-user. Tujuannya adalah mempertahankan karakter ANTI MATIL sekaligus mendukung navigasi dan fitur yang lebih kompleks.
+
+Cungpruy, maskot kucing asli ANTI MATIL, dihadirkan kembali sebagai elemen interaktif. Pengembangan maskot mencakup pelacakan arah kursor oleh mata dan perubahan ekspresi saat diklik.
+
+## 6. Teknologi dan Konsep Pemrograman
+
+| Teknologi / konsep | Penerapan |
+| --- | --- |
+| Python standard library | Logika aplikasi dan HTTP server menggunakan `http.server`. |
+| SQLite | Penyimpanan akun, sesi, project, tugas, dan kalender. |
+| HTML, CSS, JavaScript | Rendering antarmuka, styling, dan interaksi pengguna tanpa framework frontend. |
+| Modular programming | Pemisahan logika, penyimpanan, routing, halaman, dan komponen UI. |
+| Object-oriented programming | Kelas HTTP request handler dan penggunaan kembali handler dasar. |
+| Struktur data dan iterasi | Pengolahan daftar anggota, tugas, serta kandidat waktu rapat. |
+| Conditional logic | Validasi input, pemeriksaan kapasitas, status tugas, dan otorisasi. |
+| Greedy algorithm | Pemilihan alternatif redistribusi tugas secara bertahap. |
+| File dan database persistence | JSON pada aplikasi lama; SQLite pada workspace utama. |
+| Unit testing | Pengujian logika fairness, workload, workspace, serta desain. |
+
+## 7. Struktur Repository
+
+```text
+anti-matil/
+├── web_workspace.py       # Entry point aplikasi utama
+├── workspace.py           # Database, akun, kalender, pencocokan jadwal
+├── logic.py               # Fairness, workload, auto-balance, peer review
+├── pages.py               # Rendering halaman aplikasi
+├── ui.py                  # Komponen UI bersama
+├── static/
+│   ├── workspace.css      # Stylesheet workspace utama
+│   ├── app.js             # Interaksi antarmuka utama
+│   ├── mascot.css         # Styling maskot pada redesign terbaru
+│   ├── style.css          # Stylesheet legacy
+│   └── mascot.js          # Implementasi maskot legacy
+├── templates/             # Template antarmuka legacy
+├── app.py                 # Entry point aplikasi single-group lama
+├── storage.py             # Penyimpanan JSON legacy
+├── views.py               # Rendering template legacy
+├── data.json              # Data aplikasi legacy
+├── test_fairness.py
+├── test_workload.py
+├── test_workspace.py
+├── test_design.py
+├── requirements.txt
+└── README.md
+```
+
+## 8. Instalasi dan Cara Menjalankan
+
+Pastikan Python 3 dan Git tersedia pada perangkat.
 
 ```bash
+git clone https://github.com/kezyacsiahaan/anti-matil.git
+cd anti-matil
 python3 web_workspace.py
 ```
 
-Lalu buka `http://127.0.0.1:8000`, daftar akun, dan buat atau gabung project.
+Akses [http://127.0.0.1:8000](http://127.0.0.1:8000) melalui browser. Buat akun, buat project baru, atau bergabung menggunakan kode undangan. Untuk mencoba kolaborasi secara lokal, gunakan akun berbeda pada browser atau sesi privat yang berbeda.
 
-*(Port dapat diubah lewat environment variable, misalnya `PORT=8080 python3 web_workspace.py`.)*
+Jika port 8000 sedang digunakan, jalankan pada port lain (macOS/Linux):
 
-Antarmuka lama (single-group) masih tersedia lewat `python3 app.py`. Jangan jalankan keduanya pada port yang sama.
+```bash
+PORT=8080 python3 web_workspace.py
+```
 
-## Tampilan & Navigasi (redesign)
+Kemudian buka `http://127.0.0.1:8080`. Tekan `Ctrl+C` pada terminal untuk menghentikan server.
 
-| Area | Halaman | Isi |
-| --- | --- | --- |
-| Publik | `/`, `/login`, `/register` | Landing page, login, dan daftar (dengan tombol tampilkan password) |
-| Personal | `/` (Dashboard) | Sapaan, quick actions, tugas saya per deadline, progres, jadwal hari ini, rapat mendatang, deadline project |
-| Personal | `/projects` | Kartu project (mata kuliah, deadline, avatar anggota, progres, status) + modal buat/gabung project |
-| Personal | `/my-tasks` | Semua tugas milikmu, dikelompokkan Terlambat / 7 hari ke depan / Nanti / Selesai |
-| Personal | `/calendar` | Kalender mingguan Senin–Minggu bergaya grid waktu, warna per kategori, klik area kosong untuk menambah, peringatan bentrok |
-| Personal | `/settings` | Nama tampilan dan kapasitas jam per minggu |
-| Project | `/p/<id>` | Overview, Tasks (board), Members, Fairness, Schedule, Discussion, Peer Review |
+Versi single-group sebelumnya tetap tersedia melalui `python3 app.py`. Jangan menjalankan kedua aplikasi pada port yang sama.
 
-Pesan sukses tampil sebagai notifikasi (toast), kesalahan tampil sebagai halaman error yang jelas dengan tombol kembali.
+## 9. Pengujian
 
-## Fitur Antarmuka Lama (`app.py`)
-
-1. **Dashboard (`/`)**
-   - Ringkasan progres tugas (`To Do`, `In Progress`, `Done`).
-   - Grafik batang HTML/CSS perbandingan **Estimasi Jam vs Skor Beban Kerja** per anggota (`Skor = Durasi Jam × Bobot Kesulitan`: Easy `1.0x`, Medium `1.5x`, Hard `2.0x`).
-   - Progress bar **Persentase Kapasitas Mingguan Terpakai** dan deteksi status (`Overload`, `Seimbang`, `Underload`).
-   - **Rekomendasi Redistribusi Tugas Otomatis** lengkap dengan tombol terapkan 1 klik.
-2. **Tracker Tugas (`/tracker`)**
-   - Manajemen anggota & kapasitas jam luang mingguan.
-   - Form tambah tugas (nama tugas, PIC, estimasi jam, tingkat kesulitan, deadline).
-   - Daftar tugas dengan filter status/PIC, tombol ubah status (`To Do`, `In Progress`, `Done`), dan ubah PIC.
-   - Aksi **Auto-Balance** untuk menyarankan atau memindahkan tugas ke anggota yang masih memiliki kapasitas dan meningkatkan pemerataan.
-3. **Banding Jadwal (`/jadwal`)**
-   - Matriks mingguan (hari × slot waktu) untuk menandai jadwal free masing-masing anggota.
-   - Heatmap ketersediaan tim dan rekomendasi otomatis hari & jam saat paling banyak anggota kosong.
-4. **Peer Review (`/review`)**
-   - Form penilaian antaranggota (aspek **Kontribusi**, **Komunikasi**, dan **Ketepatan Waktu**, skala 1–5 + catatan).
-   - **Rekap Kontribusi Akhir** yang menggabungkan `60%` skor Peer Review dan `40%` skor penyelesaian tugas tepat waktu.
-
-## Struktur File
-
-**Workspace multi-user (utama)**
-- `web_workspace.py`: HTTP server, routing GET/POST, autentikasi, sesi, CSRF, validasi input.
-- `workspace.py`: database SQLite, hash password (PBKDF2), kalender, dan pencocokan jadwal.
-- `logic.py`: perhitungan skor beban, kapasitas, Jain's Fairness Index, Auto-Balance, dan peer review.
-- `pages.py`: satu fungsi Python per halaman (mis. `dashboard_page`, `calendar_page`, `fairness_tab`).
-- `ui.py`: komponen design system (ikon SVG, tombol, kartu, badge, avatar, modal, layout).
-- `static/workspace.css`: design system (warna, tipografi, spacing, komponen, responsif).
-- `static/app.js`: JavaScript kecil tanpa library untuk modal, toggle password, toast, menu mobile, dan peringatan bentrok jadwal. Semua form tetap terkirim lewat POST biasa.
-
-**Antarmuka lama (single-group)**
-- `app.py`: HTTP server lama; kelas handler dasarnya juga dipakai ulang oleh `web_workspace.py`.
-- `storage.py`: penyimpanan `data.json` + data demo awal.
-- `views.py`, `templates/`, `static/style.css`, `static/mascot.js`: tampilan antarmuka lama.
-
-## Design System
-
-- **Warna**: aksen lavender `#7C6BD6`, latar off-white `#FAFAF8`, teks charcoal `#1F2329`, hijau lembut `#4E9F76` untuk status positif, ditambah kuning dan merah lembut untuk peringatan. Semua warna didefinisikan sebagai CSS variable di bagian atas `workspace.css`.
-- **Tipografi**: Inter (Google Fonts), dengan fallback font sistem jika offline.
-- **Komponen**: dibuat di `ui.py` agar konsisten. Contoh: `ui.badge('Selesai', 'success')`, `ui.card(judul, isi)`.
-- **Aksesibilitas**: focus ring yang terlihat, skip link, label pada semua input, `aria-current` pada navigasi, kontras teks AA, dan dukungan `prefers-reduced-motion`.
-- **Keamanan tampilan**: semua teks dari pengguna di-escape lewat `ui.e()`.
-
-## Fairness Analytics & Capacity-Aware Auto-Balance
-
-- Kapasitas waktu = estimasi jam tugas aktif / kapasitas mingguan × 100%; skor berbobot tetap terpisah. Tugas Done tetap tercatat sebagai riwayat.
-- Jain's Fairness Index = 100 × (Σ rasio)² / (n × Σ rasio²), dengan rasio = skor aktif / kapasitas anggota. Tanpa beban aktif, indeks tidak tersedia. Nilai 100 berarti pemerataan relatif, bukan jaminan kapasitas cukup.
-- Auto-Balance mengevaluasi setiap tugas To Do dan setiap calon penerima. Kandidat harus muat dalam kapasitas penerima dan tidak menurunkan fairness; prioritas pengurangan jam overload, lalu peningkatan fairness. In Progress dan Done tidak dipindahkan otomatis. Mode optimasi menerapkan maksimal lima langkah greedy, bukan jaminan optimum global.
-- Kapasitas menggunakan semua tugas aktif, tidak dibatasi minggu deadline; durasi merupakan estimasi, bukan waktu tersisa terukur. Ambang fairness 70/90 dan rasio 75%/125% merupakan heuristik aplikasi.
-
-### Pengujian
+Jalankan seluruh automated tests dari root repository:
 
 ```bash
 python3 -m unittest discover -v
 ```
 
-## Multi-user workspace
+| Modul | Fokus pengujian |
+| --- | --- |
+| `test_fairness.py` | Perhitungan fairness dan kasus batas. |
+| `test_workload.py` | Beban kerja, kapasitas, dan redistribusi. |
+| `test_workspace.py` | Fungsi workspace multi-user. |
+| `test_design.py` | Regression testing desain terbaru. |
 
-Register separate accounts, create a project, share its invitation code from Team, and join from another account. Each project has isolated tasks, discussions, fairness analysis, peer reviews and members. The owner can edit/delete tasks, apply a proposed redistribution, and book meetings. Assignees can update their own task status; all project members can add tasks and submit reviews. A peer review is an editable evaluation per reviewer/reviewee pair, not a definitive judgement of an individual.
+Sebelum restorasi desain terakhir, 23 pengujian dilaporkan berhasil. Jalankan kembali suite terbaru untuk memperoleh hasil aktual setelah redesign.
 
-My Calendar supports weekly recurring and one-time activities, Monday–Sunday, with conflict checks. Each user confirms availability for the selected week; unconfirmed members are not assumed free. The matcher searches 30-minute start intervals from 07:00 to 22:00, checks the same people across the entire requested duration, and displays free/busy counts without exposing private event titles. Booking a fully available slot writes a meeting to all member calendars. Capacity in Settings is a manually set weekly allowance **per project**, not automatically calculated from the calendar or other projects.
+## 10. Privasi, Keamanan, dan Batasan
 
-SQLite stores accounts (PBKDF2 password hashes), sessions, memberships, project state and calendars in `workspace.sqlite3`, excluded from Git. The previous `data.json` is not imported or modified. For a demonstration, create fresh accounts. The local server is educational, not production-ready: no email verification, password reset, login rate limiting or deployment automation. For access from different devices use a shared server with HTTPS, set `ANTI_MATIL_SECURE_COOKIE=1`, and configure `ANTI_MATIL_HOST` and `PORT` as needed. Do not expose the development HTTP server directly to the public internet.
+- Password disimpan dalam bentuk hash PBKDF2; aplikasi menggunakan sesi dan pemeriksaan CSRF.
+- Data project dipisahkan berdasarkan membership dan hak akses.
+- Database workspace lokal (`workspace.sqlite3`) tidak untuk dimasukkan ke Git.
+- Kapasitas mingguan bersifat estimasi manual; seluruh tugas aktif diperhitungkan tanpa pembatasan minggu deadline.
+- Fairness dan peer review merupakan alat bantu evaluasi, bukan penilaian mutlak atas kontribusi seseorang.
+- Server lokal digunakan untuk pengembangan dan demonstrasi. Akses antarperangkat memerlukan server bersama dan konfigurasi keamanan yang sesuai. Jangan mengekspos development server langsung ke internet.
+- Aplikasi belum menyediakan seluruh mekanisme keamanan yang diperlukan untuk penggunaan produksi, seperti verifikasi email dan pemulihan password.
 
-Discussion messages store their send time (`created_at`). Older messages created before this field existed are shown without a time. Changing your display name in Settings also updates your name on existing tasks, reviews and messages.
+## 11. Pengembangan Selanjutnya
 
-Tests: `python3 -m unittest discover -v`.
+- Deployment dengan HTTPS dan konfigurasi keamanan produksi.
+- Integrasi kalender eksternal dan notifikasi deadline.
+- Penyempurnaan rekomendasi berdasarkan deadline dan kapasitas lintas project.
+- Evaluasi usability dengan pengguna mahasiswa.
+
+## 12. Tim dan Kontribusi
+
+ANTI MATIL dikembangkan secara kolaboratif sebagai proyek akhir DDP1. Identitas visual awal, maskot, fitur dasar, serta pengembangan workspace dan algoritma merupakan bagian dari proses pengembangan tim.
+
+Riwayat pengembangan dapat ditelusuri melalui [Commit History](https://github.com/kezyacsiahaan/anti-matil/commits/main/) dan [Contributors](https://github.com/kezyacsiahaan/anti-matil/graphs/contributors). Penggunaan bantuan AI dalam pengembangan perlu didokumentasikan sesuai ketentuan mata kuliah.
+
+---
+
+**ANTI MATIL — Kolaborasi yang lebih adil dimulai dari pembagian tugas yang lebih terukur.**

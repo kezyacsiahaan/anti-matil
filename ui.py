@@ -7,6 +7,7 @@ Contoh:
     badge('Selesai', 'success')  ->  '<span class="badge badge-success">Selesai</span>'
 """
 import hashlib
+import json
 from datetime import date, datetime
 from html import escape
 
@@ -173,15 +174,161 @@ def logo_mark(size=28):
             '<rect x="18.8" y="14" width="3.2" height="6" rx="1.6" fill="var(--logo-eye, #fff)"/></svg>')
 
 
+LOGO_URL = '/static/Anti%20Matil%20Cat%20Logo%20(2).png'
+
+
 def brand(href='/'):
-    return f'<a class="brand" href="{href}">{logo_mark()}<span>anti matil</span></a>'
+    """Wordmark asli ANTI MATIL (logo PNG dari tim), seperti di aplikasi versi awal."""
+    return (f'<a class="brand" href="{href}" aria-label="ANTI MATIL, ke beranda">'
+            f'<img class="brand-wordmark" src="{LOGO_URL}" alt="ANTI MATIL" width="132" height="44"></a>')
+
+
+# ---------------------------------------------------------------------------
+# Cungpruy: maskot kucing asli ANTI MATIL (templates/layout.html, commit 41d1127)
+# ---------------------------------------------------------------------------
+
+# Isi SVG disalin apa adanya dari templates/layout.html (viewBox 0 0 120 120).
+CUNGPRUY_SVG_INNER = (
+    '<!-- Ekor belang bergoyang -->'
+    '<g class="cat-tail">'
+    '<path d="M87 92C105 90 112 75 105 63C101 56 93 59 95 66" stroke="#513229" stroke-width="10.5" stroke-linecap="round"/>'
+    '<path d="M87 92C105 90 112 75 105 63C101 56 93 59 95 66" stroke="#FCE6B7" stroke-width="5.5" stroke-linecap="round"/>'
+    '<path d="M104 68L99 70M105 77L100 77" stroke="#E5A76C" stroke-width="2.6" stroke-linecap="round"/>'
+    '</g>'
+    '<!-- Badan bulat krem-oranye + dada putih -->'
+    '<ellipse cx="58" cy="92" rx="31" ry="22" fill="#FCE6B7" stroke="#513229" stroke-width="3.2"/>'
+    '<ellipse cx="58" cy="96" rx="18" ry="15" fill="#FAF8EE"/>'
+    '<!-- Kalung biru muda + lonceng emas -->'
+    '<path d="M36 79C46 86 70 86 80 79L77 86C67 92 49 92 39 86L36 79Z" fill="#D8EBF9" stroke="#513229" stroke-width="2.6" stroke-linejoin="round"/>'
+    '<circle cx="58" cy="90" r="5.2" fill="#F2C96B" stroke="#513229" stroke-width="2.4"/>'
+    '<circle cx="58" cy="91.2" r="1.3" fill="#513229"/>'
+    '<!-- Kepala Cungpruy -->'
+    '<g class="cat-head">'
+    '<!-- Telinga kiri & kanan -->'
+    '<g class="cat-ear-l">'
+    '<path d="M29 50L25 21L48 37Z" fill="#FCE6B7" stroke="#513229" stroke-width="3.2" stroke-linejoin="round"/>'
+    '<path d="M32 45L30 29L42 38Z" fill="#F2B894"/>'
+    '</g>'
+    '<g class="cat-ear-r">'
+    '<path d="M87 50L91 21L68 37Z" fill="#FCE6B7" stroke="#513229" stroke-width="3.2" stroke-linejoin="round"/>'
+    '<path d="M84 45L86 29L74 38Z" fill="#F2B894"/>'
+    '</g>'
+    '<!-- Wajah belang oranye-putih -->'
+    '<ellipse cx="58" cy="57" rx="31" ry="26" fill="#FCE6B7" stroke="#513229" stroke-width="3.2"/>'
+    '<!-- Bagian moncong & pipi bawah putih khas Cungpruy -->'
+    '<path d="M31 64C39 62 47 56 58 50C69 56 77 62 85 64C81 76 71 81 58 81C45 81 35 76 31 64Z" fill="#FAF8EE"/>'
+    '<!-- Garis belang tabby di dahi & samping pipi -->'
+    '<path d="M58 32.5V41M51 34.5L53 41M65 34.5L63 41" stroke="#E5A76C" stroke-width="3" stroke-linecap="round"/>'
+    '<path d="M28 54L36 55.5M29 60L36 60.5M88 54L80 55.5M87 60L80 60.5" stroke="#E5A76C" stroke-width="2.6" stroke-linecap="round"/>'
+    '<!-- Pipi merona -->'
+    '<ellipse class="cat-blush" cx="38" cy="64" rx="5.5" ry="3.2" fill="#F2AE93"/>'
+    '<ellipse class="cat-blush" cx="78" cy="64" rx="5.5" ry="3.2" fill="#F2AE93"/>'
+    '<!-- Ekspresi 1 (Default): Mata mengikuti kursor + berkedip -->'
+    '<g class="cat-eyes-open">'
+    '<circle cx="45" cy="56" r="5.3" fill="#FAF8EE" stroke="#513229" stroke-width="2.3"/>'
+    '<circle id="cat-pupil-l" cx="45" cy="56" r="2.8" fill="#513229"/>'
+    '<circle cx="71" cy="56" r="5.3" fill="#FAF8EE" stroke="#513229" stroke-width="2.3"/>'
+    '<circle id="cat-pupil-r" cx="71" cy="56" r="2.8" fill="#513229"/>'
+    '</g>'
+    '<!-- Ekspresi 2 (Elus Happy): Mata menyipit senang ^ ^ -->'
+    '<g class="cat-eyes-happy">'
+    '<path d="M39 57C41 51.5 49 51.5 51 57" stroke="#513229" stroke-width="2.8" stroke-linecap="round"/>'
+    '<path d="M65 57C67 51.5 75 51.5 77 57" stroke="#513229" stroke-width="2.8" stroke-linecap="round"/>'
+    '</g>'
+    '<!-- Ekspresi 3 (Sparkle Excited): Mata berbinar ★ ★ -->'
+    '<g class="cat-eyes-star">'
+    '<path d="M45 50.5L46.7 54.3L50.8 56L46.7 57.7L45 61.5L43.3 57.7L39.2 56L43.3 54.3L45 50.5Z" fill="#513229"/>'
+    '<path d="M71 50.5L72.7 54.3L76.8 56L72.7 57.7L71 61.5L69.3 57.7L65.2 56L69.3 54.3L71 50.5Z" fill="#513229"/>'
+    '</g>'
+    '<!-- Ekspresi 4 (Geli / Manja): Mata > < -->'
+    '<g class="cat-eyes-shy">'
+    '<path d="M40 53L48 56.5L40 60" stroke="#513229" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<path d="M76 53L68 56.5L76 60" stroke="#513229" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>'
+    '</g>'
+    '<!-- Hidung & mulut kucing -->'
+    '<path d="M55.5 62.5L60.5 62.5L58 65.5Z" fill="#513229"/>'
+    '<path class="cat-mouth-normal" d="M53 67.5C55 70 57.5 68.5 58 66.5C58.5 68.5 61 70 63 67.5" stroke="#513229" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<path class="cat-mouth-open" d="M54 67C55.5 72.5 60.5 72.5 62 67Z" fill="#E89A84" stroke="#513229" stroke-width="2" stroke-linejoin="round"/>'
+    '</g>'
+    '<!-- Cakar putih kecil -->'
+    '<ellipse cx="44" cy="107" rx="7.5" ry="5" fill="#FAF8EE" stroke="#513229" stroke-width="2.6"/>'
+    '<ellipse cx="72" cy="107" rx="7.5" ry="5" fill="#FAF8EE" stroke="#513229" stroke-width="2.6"/>'
+)
+
+CAT_EXPRESSIONS = ('happy', 'star', 'shy')
+
+
+def cungpruy_svg(svg_class='cat-svg', with_ids=True):
+    """SVG Cungpruy. Hanya widget utama yang memakai id pupil (dipakai static/mascot.js)."""
+    inner = CUNGPRUY_SVG_INNER
+    if not with_ids:
+        inner = (inner.replace('id="cat-pupil-l"', 'class="cat-pupil"')
+                      .replace('id="cat-pupil-r"', 'class="cat-pupil"'))
+    return (f'<svg class="{svg_class}" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" '
+            f'aria-hidden="true">{inner}</svg>')
+
+
+def cat_mini(expr='', size=96, label='Cungpruy, maskot ANTI MATIL'):
+    """Cungpruy kecil untuk ilustrasi (empty state, hero, hasil analisis).
+
+    `expr`: '' (mata mengikuti kursor), 'happy', 'star', atau 'shy'.
+    Bisa diklik untuk berganti ekspresi (static/app.js).
+    """
+    expr = expr if expr in CAT_EXPRESSIONS else ''
+    cls = f' expr-{expr}' if expr else ''
+    return (f'<button type="button" class="cat-mini{cls}" data-cat-mini data-base-expr="{expr}" '
+            f'style="--cat-size:{int(size)}px" aria-label="{e(label)}" title="Klik Cungpruy!">'
+            f'{cungpruy_svg("cat-mini-svg", with_ids=False)}</button>')
+
+
+def cat_say(lines, mood='ok', expr=''):
+    """Pesan kontekstual untuk widget Cungpruy dari halaman yang sedang dibuka.
+
+    Hanya boleh berisi data yang memang sudah tampil di halaman itu (privasi).
+    static/app.js memindahkannya ke balon Cungpruy sebelum static/mascot.js berjalan.
+    """
+    lines = [str(x) for x in lines if x]
+    if not lines:
+        return ''
+    return (f'<div hidden data-cat-say="{e(json.dumps(lines, ensure_ascii=False))}" '
+            f'data-cat-mood="{"warn" if mood == "warn" else "ok"}" data-cat-expr="{e(expr)}"></div>')
+
+
+DEFAULT_CAT_TIPS = [
+    'Meow~ Cungpruy siap nemenin proyek kelompokmu!',
+    'Kalau ada yang overload, cek tab Fairness lalu pakai Auto-Balance ya!',
+    'Isi My Calendar dan konfirmasi minggu ini biar rapat gampang dicari.',
+    'Bobot kesulitan: Easy 1.0×, Medium 1.5×, Hard 2.0×. Adil itu terukur!',
+    'Klik aku kapan aja kalau butuh semangat ngerjain proyek!',
+]
+
+
+def mascot_widget(greeting=None, tips=None, mood='ok'):
+    """Widget Cungpruy asli (markup sama dengan templates/layout.html) yang dikendalikan static/mascot.js."""
+    tips = list(tips or DEFAULT_CAT_TIPS)
+    greeting = greeting or tips[0]
+    return (
+        f'<aside id="cat-mascot" class="cat-mascot mood-{"warn" if mood == "warn" else "ok"}" '
+        f'data-tips="{e(json.dumps(tips, ensure_ascii=False))}" aria-label="Maskot Kucing Cungpruy ANTI MATIL">'
+        '<div id="cat-bubble" class="cat-bubble"><div class="cat-bubble-head">'
+        '<span class="cat-name-tag">CUNGPRUY &bull; PENJAGA TIM</span>'
+        '<button type="button" id="cat-close-btn" class="cat-close" title="Tutup balon" aria-label="Tutup balon">&times;</button></div>'
+        f'<div id="cat-msg" class="cat-msg" aria-live="polite">{e(greeting)}</div>'
+        '<div class="cat-bubble-actions">'
+        '<button type="button" id="cat-pet-btn" class="cat-action-btn is-pet">Elus (<span id="cat-pet-count">0</span>)</button>'
+        '<button type="button" id="cat-tip-btn" class="cat-action-btn">Tips Tim</button></div></div>'
+        '<div class="cat-stage"><div id="cat-particles" class="cat-particles" aria-hidden="true"></div>'
+        '<button type="button" id="cat-avatar-btn" class="cat-avatar-btn" title="Klik untuk mengelus Cungpruy!" '
+        'aria-label="Elus Cungpruy">'
+        f'{cungpruy_svg()}</button></div></aside>')
 
 
 # ---------------------------------------------------------------------------
 # Avatar
 # ---------------------------------------------------------------------------
 
-AVATAR_COLORS = ['#7C6BD6', '#4E9F76', '#D9825B', '#4F86C6', '#C2649A', '#6B8E4E', '#3E9A93', '#9A6BC2']
+# Palet anggota asli (static/style.css .mc-0 … .mc-5) + dua pastel serumpun.
+AVATAR_COLORS = ['#D8EBF9', '#D7D4B1', '#EDD5C5', '#D5E4D6', '#E7D8E6', '#E9DEC5', '#FCE6B7', '#DCE3EE']
 
 
 def color_for(text):
@@ -320,8 +467,9 @@ def ring(pct, size=56, tone='accent', label=''):
             f'<span>{e(text)}</span></div>')
 
 
-def empty_state(icon_name, title, text, action=''):
-    return (f'<div class="empty"><span class="empty-icon">{icon(icon_name, 22)}</span>'
+def empty_state(icon_name, title, text, action='', expr=''):
+    """Keadaan kosong ditemani Cungpruy. `icon_name` tetap diterima agar pemanggil lama tidak berubah."""
+    return (f'<div class="empty">{cat_mini(expr, 84)}'
             f'<h3>{e(title)}</h3><p>{e(text)}</p>{action}</div>')
 
 
@@ -372,19 +520,20 @@ def toast(message):
 # Kerangka halaman (layout)
 # ---------------------------------------------------------------------------
 
-FONT_LINKS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
-              '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-              '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">')
+FOOTER = ('<footer class="app-footer">ANTI MATIL &middot; Kerja bareng, bagi beban dengan adil &middot; '
+          'Easy 1.0&times; &middot; Medium 1.5&times; &middot; Hard 2.0&times;</footer>')
 
 
 def document(title, body, body_class=''):
+    # Urutan script penting: app.js (memindahkan pesan halaman ke balon Cungpruy) lalu mascot.js.
     return ('<!doctype html><html lang="id"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{e(title)} · ANTI MATIL</title>'
-            '<meta name="theme-color" content="#FAFAF8">'
-            f'{FONT_LINKS}<link rel="stylesheet" href="/static/workspace.css">'
-            '<script src="/static/app.js" defer></script></head>'
-            f'<body class="{body_class}">{body}</body></html>')
+            '<meta name="theme-color" content="#F4F1E2">'
+            f'<link rel="icon" href="{LOGO_URL}">'
+            '<link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/mascot.css">'
+            '<script src="/static/app.js" defer></script><script src="/static/mascot.js" defer></script></head>'
+            f'<body class="{body_class}">{body}{mascot_widget()}</body></html>')
 
 
 PERSONAL_NAV = [
@@ -429,7 +578,7 @@ def layout(title, body, user, csrf, projects, active='', message=''):
     topbar = (f'<header class="topbar">{icon_button("menu", "Buka menu", "data-nav-open")}{brand()}'
               f'{avatar(user["name"], "sm")}</header>')
     shell = (f'<a class="skip-link" href="#main">Lewati ke konten</a><div class="app">{sidebar}'
-             f'<div class="main-wrap">{topbar}<main id="main" class="main" tabindex="-1">{body}</main></div></div>'
+             f'<div class="main-wrap">{topbar}<main id="main" class="main" tabindex="-1">{body}{FOOTER}</main></div></div>'
              f'{toast(message)}')
     return document(title, shell, 'signed')
 

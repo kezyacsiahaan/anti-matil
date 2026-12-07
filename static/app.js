@@ -172,4 +172,129 @@
     form.addEventListener('input', function () { checkConflict(form); });
     form.addEventListener('change', function () { checkConflict(form); });
   });
+
+  // ---- Cungpruy: pesan kontekstual dari halaman -----------------------------------
+  // Dijalankan sebelum static/mascot.js (urutan script defer), jadi mascot.js langsung
+  // membaca tips yang sudah diperbarui. Isi pesan hanya dari data di halaman ini.
+  var catWidget = document.getElementById('cat-mascot');
+  var catBubble = document.getElementById('cat-bubble');
+  var catMsg = document.getElementById('cat-msg');
+  var CAT_EXPRS = ['expr-happy', 'expr-star', 'expr-shy'];
+  var CLOSED_KEY = 'antimatil_cat_closed';
+
+  function storage(fn) { try { return fn(window.sessionStorage); } catch (_) { return null; } }
+
+  if (catWidget) {
+    var pageLines = [];
+    var pageMood = 'ok';
+    var pageExpr = '';
+    $$('[data-cat-say]').forEach(function (el) {
+      try { pageLines = pageLines.concat(JSON.parse(el.getAttribute('data-cat-say'))); } catch (_) { /* abaikan */ }
+      if (el.getAttribute('data-cat-mood') === 'warn') pageMood = 'warn';
+      pageExpr = el.getAttribute('data-cat-expr') || pageExpr;
+    });
+    var toastText = toast ? (toast.querySelector('span') || {}).textContent : '';
+    if (toastText) { pageLines.unshift('Meow~ ' + toastText); pageExpr = 'happy'; }
+
+    if (pageLines.length) {
+      var baseTips = [];
+      try { baseTips = JSON.parse(catWidget.getAttribute('data-tips') || '[]'); } catch (_) { baseTips = []; }
+      catWidget.setAttribute('data-tips', JSON.stringify(pageLines.concat(baseTips)));
+      if (catMsg) catMsg.textContent = pageLines[0];
+    }
+    catWidget.classList.toggle('mood-warn', pageMood === 'warn');
+    catWidget.classList.toggle('mood-ok', pageMood !== 'warn');
+    if (pageExpr && CAT_EXPRS.indexOf('expr-' + pageExpr) !== -1) {
+      catWidget.classList.add('expr-' + pageExpr);
+      var initialExprTimer = setTimeout(function () { catWidget.classList.remove('expr-' + pageExpr); }, 2400);
+      // Jika pengguna sudah berinteraksi, biarkan mascot.js yang mengatur ekspresi.
+      catWidget.addEventListener('click', function () { clearTimeout(initialExprTimer); }, true);
+    }
+
+    // Di layar kecil balon mulai tertutup; jika pernah ditutup, tetap tertutup selama sesi
+    // (kecuali ada peringatan baru dari halaman ini).
+    var smallScreen = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+    var closedBefore = storage(function (s) { return s.getItem(CLOSED_KEY) === '1'; });
+    if (catBubble && (smallScreen || (closedBefore && pageMood !== 'warn'))) catBubble.classList.add('is-hidden');
+
+    // Balon tidak boleh menutupi tombol/form: jika bertabrakan dengan kontrol yang terlihat,
+    // balon dilipat otomatis (kucingnya tetap ada, klik untuk membuka lagi).
+    var CONTROLS = 'a, button, input, select, textarea, summary, label.pill, label.rate';
+    var bubbleBlocks = function () {
+      if (!catBubble || catBubble.classList.contains('is-hidden')) return false;
+      var b = catBubble.getBoundingClientRect();
+      return $$(CONTROLS).some(function (el) {
+        if (el.closest('#cat-mascot') || el.closest('dialog') || el.closest('.sidebar')) return false;
+        var r = el.getBoundingClientRect();
+        return r.width && r.height && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+      });
+    };
+    var foldIfBlocking = function () { if (bubbleBlocks()) catBubble.classList.add('is-hidden'); };
+    var foldTimer = null;
+    var scheduleFold = function () { clearTimeout(foldTimer); foldTimer = setTimeout(foldIfBlocking, 120); };
+    window.addEventListener('scroll', scheduleFold, { passive: true });
+    window.addEventListener('resize', scheduleFold);
+    window.addEventListener('load', foldIfBlocking);
+
+    var closeBtn = document.getElementById('cat-close-btn');
+    if (closeBtn) closeBtn.addEventListener('click', function () { storage(function (s) { s.setItem(CLOSED_KEY, '1'); }); });
+    ['cat-avatar-btn', 'cat-tip-btn'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('click', function () { storage(function (s) { s.removeItem(CLOSED_KEY); }); });
+    });
+  }
+
+  // ---- Cungpruy mini: mata mengikuti kursor & ganti ekspresi saat diklik -------------
+  var minis = $$('[data-cat-mini]');
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (minis.length && !reduceMotion) {
+    var pending = null;
+    var queued = false;
+    document.addEventListener('mousemove', function (event) {
+      pending = event;
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(function () {
+        queued = false;
+        var ev = pending;
+        minis.forEach(function (cat) {
+          var rect = cat.getBoundingClientRect();
+          if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+          var cx = rect.left + rect.width / 2;
+          var cy = rect.top + rect.height / 2;
+          var angle = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+          var dist = Math.min(2.6, Math.hypot(ev.clientX - cx, ev.clientY - cy) / 90);
+          var transform = 'translate(' + (Math.cos(angle) * dist).toFixed(2) + 'px, ' + (Math.sin(angle) * dist).toFixed(2) + 'px)';
+          $$('.cat-pupil', cat).forEach(function (pupil) { pupil.style.transform = transform; });
+        });
+      });
+    });
+  }
+  var MINI_REACTIONS = [['expr-happy', '♥'], ['expr-star', '★'], ['expr-shy', '♪']];
+  minis.forEach(function (cat) {
+    var step = 0;
+    var timer = null;
+    var base = cat.getAttribute('data-base-expr');
+    cat.addEventListener('click', function () {
+      var reaction = MINI_REACTIONS[step % MINI_REACTIONS.length];
+      step += 1;
+      CAT_EXPRS.forEach(function (c) { cat.classList.remove(c); });
+      cat.classList.add(reaction[0]);
+      cat.classList.remove('is-boing');
+      void cat.offsetWidth;
+      cat.classList.add('is-boing');
+      var particle = document.createElement('span');
+      particle.className = 'cat-particle';
+      particle.setAttribute('aria-hidden', 'true');
+      particle.textContent = reaction[1];
+      particle.style.left = (25 + Math.random() * 50) + '%';
+      cat.appendChild(particle);
+      setTimeout(function () { particle.remove(); }, 1050);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        CAT_EXPRS.forEach(function (c) { cat.classList.remove(c); });
+        if (base) cat.classList.add('expr-' + base);
+      }, 1900);
+    });
+  });
 })();
