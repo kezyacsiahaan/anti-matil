@@ -303,23 +303,51 @@ DEFAULT_CAT_TIPS = [
 ]
 
 
-def mascot_widget(greeting=None, tips=None, mood='ok'):
-    """Widget Cungpruy asli (markup sama dengan templates/layout.html) yang dikendalikan static/mascot.js."""
-    tips = list(tips or DEFAULT_CAT_TIPS)
+def mascot_widget(greeting=None, tips=None, mood='ok', cat_name='Cungpruy', csrf=None):
+    """Widget maskot kucing interaktif yang dikendalikan static/mascot.js."""
+    cat_name = (cat_name or 'Cungpruy').strip() or 'Cungpruy'
+    if tips is None:
+        tips = [f'Meow~ {cat_name} siap nemenin proyek kelompokmu!'] + DEFAULT_CAT_TIPS[1:]
+    else:
+        tips = list(tips)
     greeting = greeting or tips[0]
+
+    if csrf:
+        rename_form = (
+            f'<form id="cat-rename-form" class="cat-rename-form is-hidden" method="post" action="/cat/rename">'
+            f'<input type="hidden" name="csrf" value="{e(csrf)}">'
+            f'<input id="cat-rename-input" type="text" name="cat_name" value="{e(cat_name)}" '
+            'maxlength="24" required placeholder="Nama kucing…" aria-label="Nama kucing">'
+            '<button type="submit" class="cat-action-btn is-pet">Simpan</button></form>'
+        )
+        signed_attr = ' data-signed="1"'
+    else:
+        rename_form = (
+            f'<form id="cat-rename-form" class="cat-rename-form is-hidden">'
+            f'<input id="cat-rename-input" type="text" name="cat_name" value="{e(cat_name)}" '
+            'maxlength="24" required placeholder="Nama kucing…" aria-label="Nama kucing">'
+            '<button type="submit" class="cat-action-btn is-pet">Simpan</button></form>'
+        )
+        signed_attr = ''
+
     return (
         f'<aside id="cat-mascot" class="cat-mascot mood-{"warn" if mood == "warn" else "ok"}" '
-        f'data-tips="{e(json.dumps(tips, ensure_ascii=False))}" aria-label="Maskot Kucing Cungpruy ANTI MATIL">'
+        f'data-cat-name="{e(cat_name)}"{signed_attr} '
+        f'data-tips="{e(json.dumps(tips, ensure_ascii=False))}" aria-label="Maskot Kucing {e(cat_name)} ANTI MATIL">'
         '<div id="cat-bubble" class="cat-bubble"><div class="cat-bubble-head">'
-        '<span class="cat-name-tag">CUNGPRUY &bull; PENJAGA TIM</span>'
+        '<div class="cat-bubble-head-left">'
+        f'<span id="cat-name-label" class="cat-name-tag">{e(cat_name)} &bull; PENJAGA TIM</span>'
+        f'<button type="button" id="cat-rename-btn" class="cat-rename-btn" title="Ganti nama kucing" aria-label="Ganti nama kucing">{icon("edit", 12)}</button>'
+        '</div>'
         '<button type="button" id="cat-close-btn" class="cat-close" title="Tutup balon" aria-label="Tutup balon">&times;</button></div>'
+        f'{rename_form}'
         f'<div id="cat-msg" class="cat-msg" aria-live="polite">{e(greeting)}</div>'
         '<div class="cat-bubble-actions">'
         '<button type="button" id="cat-pet-btn" class="cat-action-btn is-pet">Elus (<span id="cat-pet-count">0</span>)</button>'
         '<button type="button" id="cat-tip-btn" class="cat-action-btn">Tips Tim</button></div></div>'
         '<div class="cat-stage"><div id="cat-particles" class="cat-particles" aria-hidden="true"></div>'
-        '<button type="button" id="cat-avatar-btn" class="cat-avatar-btn" title="Klik untuk mengelus Cungpruy!" '
-        'aria-label="Elus Cungpruy">'
+        f'<button type="button" id="cat-avatar-btn" class="cat-avatar-btn" title="Klik untuk mengelus {e(cat_name)}!" '
+        f'aria-label="Elus {e(cat_name)}">'
         f'{cungpruy_svg()}</button></div></aside>')
 
 
@@ -524,8 +552,8 @@ FOOTER = ('<footer class="app-footer">ANTI MATIL &middot; Kerja bareng, bagi beb
           'Easy 1.0&times; &middot; Medium 1.5&times; &middot; Hard 2.0&times;</footer>')
 
 
-def document(title, body, body_class=''):
-    # Urutan script penting: app.js (memindahkan pesan halaman ke balon Cungpruy) lalu mascot.js.
+def document(title, body, body_class='', cat_name='Cungpruy', csrf=None):
+    # Urutan script penting: app.js (memindahkan pesan halaman ke balon maskot) lalu mascot.js.
     return ('<!doctype html><html lang="id"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{e(title)} · ANTI MATIL</title>'
@@ -533,7 +561,7 @@ def document(title, body, body_class=''):
             f'<link rel="icon" href="{LOGO_URL}">'
             '<link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/mascot.css">'
             '<script src="/static/app.js" defer></script><script src="/static/mascot.js" defer></script></head>'
-            f'<body class="{body_class}">{body}{mascot_widget()}</body></html>')
+            f'<body class="{body_class}">{body}{mascot_widget(cat_name=cat_name, csrf=csrf)}</body></html>')
 
 
 PERSONAL_NAV = [
@@ -580,7 +608,8 @@ def layout(title, body, user, csrf, projects, active='', message=''):
     shell = (f'<a class="skip-link" href="#main">Lewati ke konten</a><div class="app">{sidebar}'
              f'<div class="main-wrap">{topbar}<main id="main" class="main" tabindex="-1">{body}{FOOTER}</main></div></div>'
              f'{toast(message)}')
-    return document(title, shell, 'signed')
+    cat_name = user['cat_name'] if 'cat_name' in user.keys() and user['cat_name'] else 'Cungpruy'
+    return document(title, shell, 'signed', cat_name=cat_name, csrf=csrf)
 
 
 def guest_layout(title, body, message=''):

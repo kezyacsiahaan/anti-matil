@@ -1,4 +1,4 @@
-/* Maskot Kucing Interaktif Cungpruy — ANTI MATIL (Vanilla JS ringan) */
+/* Maskot Kucing Interaktif — ANTI MATIL (Vanilla JS ringan) */
 (function () {
   const widget = document.getElementById("cat-mascot");
   if (!widget) return;
@@ -9,10 +9,42 @@
   const petBtn = document.getElementById("cat-pet-btn");
   const tipBtn = document.getElementById("cat-tip-btn");
   const closeBtn = document.getElementById("cat-close-btn");
+  const renameBtn = document.getElementById("cat-rename-btn");
+  const renameForm = document.getElementById("cat-rename-form");
+  const renameInput = document.getElementById("cat-rename-input");
+  const nameLabelEl = document.getElementById("cat-name-label");
   const petCountEl = document.getElementById("cat-pet-count");
   const particlesEl = document.getElementById("cat-particles");
   const leftPupil = document.getElementById("cat-pupil-l");
   const rightPupil = document.getElementById("cat-pupil-r");
+
+  const isSigned = widget.dataset.signed === "1";
+  let catName = (widget.dataset.catName || "Cungpruy").trim() || "Cungpruy";
+
+  // Untuk pengunjung yang belum login, pakai nama custom dari localStorage jika ada
+  if (!isSigned) {
+    try {
+      const savedName = (localStorage.getItem("antimatil_cat_name") || "").trim();
+      if (savedName) {
+        catName = savedName.slice(0, 24);
+        applyCatNameUI(catName);
+      }
+    } catch (_) {
+      // Abaikan jika storage diblokir
+    }
+  }
+
+  function applyCatNameUI(name) {
+    catName = name;
+    widget.dataset.catName = name;
+    widget.setAttribute("aria-label", "Maskot Kucing " + name + " ANTI MATIL");
+    if (nameLabelEl) nameLabelEl.textContent = name + " • PENJAGA TIM";
+    if (catBtn) {
+      catBtn.title = "Klik untuk mengelus " + name + "!";
+      catBtn.setAttribute("aria-label", "Elus " + name);
+    }
+    if (renameInput) renameInput.value = name;
+  }
 
   let tips = [];
   try {
@@ -21,17 +53,18 @@
     tips = [];
   }
   if (!tips.length) {
-    tips = ["Meow~ Cungpruy siap nemenin proyek kelompokmu!"];
+    tips = ["Meow~ " + catName + " siap nemenin proyek kelompokmu!"];
   }
 
-  // Tiap klik/elus menampilkan ekspresi & dialog yang berbeda-beda
-  const petReactions = [
-    { expr: "expr-happy", symbol: "♥", text: "Meow~ Makasih elusannya! Jangan lupa istirahat sebentar ya." },
-    { expr: "expr-star",  symbol: "★", text: "Wah semangat banget! Cungpruy ikut senang liat tim kalian!" },
-    { expr: "expr-shy",   symbol: "♪", text: "Hehe geli tau~ Cungpruy jagain biar beban tim tetap adil!" },
-    { expr: "expr-happy", symbol: "♥", text: "Purrr... kalau ada yang overload langsung pencet Auto-Balance ya!" },
-    { expr: "expr-star",  symbol: "✦", text: "Nyann~ Tim kompak = nilai A, semangat terus ngerjain tugasnya!" },
-  ];
+  function getPetReactions() {
+    return [
+      { expr: "expr-happy", symbol: "♥", text: "Meow~ Makasih elusannya! Jangan lupa istirahat sebentar ya." },
+      { expr: "expr-star",  symbol: "★", text: "Wah semangat banget! " + catName + " ikut senang liat tim kalian!" },
+      { expr: "expr-shy",   symbol: "♪", text: "Hehe geli tau~ " + catName + " jagain biar beban tim tetap adil!" },
+      { expr: "expr-happy", symbol: "♥", text: "Purrr... kalau ada yang overload langsung pencet Auto-Balance ya!" },
+      { expr: "expr-star",  symbol: "✦", text: "Nyann~ Tim kompak = nilai A, semangat terus ngerjain tugasnya!" },
+    ];
+  }
 
   const ALL_EXPRS = ["expr-happy", "expr-star", "expr-shy"];
   let tipIdx = 0;
@@ -84,7 +117,8 @@
     localStorage.setItem("antimatil_cat_pets", String(petTotal));
     if (petCountEl) petCountEl.textContent = String(petTotal);
 
-    const reaction = petReactions[petIdx % petReactions.length];
+    const reactions = getPetReactions();
+    const reaction = reactions[petIdx % reactions.length];
     petIdx += 1;
     showExpression(reaction.expr, reaction.symbol, reaction.text);
   }
@@ -93,6 +127,30 @@
     const line = tips[tipIdx % tips.length];
     tipIdx += 1;
     showExpression("expr-star", "✦", line);
+  }
+
+  if (renameBtn && renameForm) {
+    renameBtn.addEventListener("click", function () {
+      const hidden = renameForm.classList.toggle("is-hidden");
+      if (!hidden && renameInput) {
+        renameInput.focus();
+        renameInput.select();
+      }
+    });
+  }
+
+  if (renameForm && !isSigned) {
+    renameForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const nextName = (renameInput ? renameInput.value : "").trim().slice(0, 24);
+      if (!nextName) return;
+      try {
+        localStorage.setItem("antimatil_cat_name", nextName);
+      } catch (_) {}
+      applyCatNameUI(nextName);
+      renameForm.classList.add("is-hidden");
+      showExpression("expr-star", "♥", "Meow~ Sekarang panggil aku " + nextName + " ya!");
+    });
   }
 
   if (catBtn) {
@@ -114,7 +172,7 @@
     });
   }
 
-  // Mata Cungpruy bergerak mengikuti arah kursor secara halus
+  // Mata kucing bergerak mengikuti arah kursor secara halus
   if (leftPupil && rightPupil && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     document.addEventListener("mousemove", function (e) {
       const rect = catBtn ? catBtn.getBoundingClientRect() : widget.getBoundingClientRect();

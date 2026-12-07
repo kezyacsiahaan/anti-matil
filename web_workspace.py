@@ -316,6 +316,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.redirect('/login', token='')
                 if path == '/settings':
                     return self.save_settings(db, form, get)
+                if path == '/cat/rename':
+                    cat_name = get('cat_name')
+                    assert_valid(0 < len(cat_name) <= 24, 'Nama kucing harus 1–24 karakter')
+                    db.execute('UPDATE users SET cat_name=? WHERE id=?', (cat_name, uid))
+                    db.commit()
+                    nxt = get('next')
+                    dest = nxt if nxt.startswith('/') and not nxt.startswith('//') else self.back_link()
+                    return self.redirect(dest, f'Nama kucing diganti jadi {cat_name}!')
                 if path == '/create':
                     title, course, desc = get('title'), get('course'), get('description')
                     deadline = date.fromisoformat(get('deadline')).isoformat()
@@ -409,6 +417,11 @@ class Handler(BaseHTTPRequestHandler):
             assert_valid(1 <= cap <= 80, 'Kapasitas tidak valid')
             db.execute('UPDATE users SET capacity=? WHERE id=?', (cap, uid))
             saved.append('Kapasitas disimpan.')
+        if 'cat_name' in form:
+            cat_name = get('cat_name')
+            assert_valid(0 < len(cat_name) <= 24, 'Nama kucing harus 1–24 karakter')
+            db.execute('UPDATE users SET cat_name=? WHERE id=?', (cat_name, uid))
+            saved.append(f'Nama kucing diganti jadi {cat_name}.')
         db.commit()
         return self.redirect('/settings', ' '.join(saved) or 'Tidak ada perubahan.')
 

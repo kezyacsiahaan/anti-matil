@@ -83,8 +83,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.cat-bubble-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 .cat-name-tag {
   font-size: 10.5px;
@@ -95,6 +101,51 @@
   border-radius: 999px;
   background: var(--sky);
   border: 1px solid var(--ink);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cat-rename-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  background: var(--canvas);
+  color: var(--ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s var(--ease-bounce), background 0.15s;
+}
+.cat-rename-btn:hover {
+  background: var(--sage);
+  transform: scale(1.08);
+}
+.cat-rename-form {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.cat-rename-form.is-hidden { display: none; }
+.cat-rename-form input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  border: 1.25px solid var(--ink);
+  background: var(--canvas);
+  color: var(--ink);
+}
+.cat-rename-form .cat-action-btn {
+  flex: 0 0 auto;
+  padding: 4px 10px;
 }
 .cat-close {
   border: none;

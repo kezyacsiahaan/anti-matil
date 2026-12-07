@@ -7,7 +7,7 @@ from contextlib import contextmanager
 DB = Path(os.environ.get('ANTI_MATIL_DB', Path(__file__).with_name('workspace.sqlite3')))
 DAYS = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu']
 SCHEMA = '''
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,capacity REAL NOT NULL DEFAULT 10);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,capacity REAL NOT NULL DEFAULT 10,cat_name TEXT NOT NULL DEFAULT 'Cungpruy');
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL REFERENCES users(id),expires INTEGER NOT NULL,csrf TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY,title TEXT NOT NULL,course TEXT NOT NULL,description TEXT NOT NULL,deadline TEXT NOT NULL,owner INTEGER NOT NULL REFERENCES users(id),code TEXT UNIQUE NOT NULL,state TEXT NOT NULL DEFAULT '{"tasks":[],"reviews":[],"comments":[],"activity_log":[]}');
 CREATE TABLE IF NOT EXISTS members(pid INTEGER REFERENCES projects(id),uid INTEGER REFERENCES users(id),PRIMARY KEY(pid,uid));
@@ -20,6 +20,9 @@ def connect():
     db.execute('PRAGMA foreign_keys=ON')
     try:
         db.executescript(SCHEMA)
+        cols = {row['name'] for row in db.execute('PRAGMA table_info(users)').fetchall()}
+        if 'cat_name' not in cols:
+            db.execute("ALTER TABLE users ADD COLUMN cat_name TEXT NOT NULL DEFAULT 'Cungpruy'")
         yield db
         db.commit()
     except BaseException:

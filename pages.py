@@ -591,9 +591,17 @@ def settings_page(user, form):
                'Overload/Underload di setiap project.</span></li>'
                f'<li>{icon("info", 16)}<span>Nilai ini diatur manual dan berlaku <strong>per project</strong>, '
                'bukan dihitung otomatis dari kalender.</span></li></ul>')
+    cat_name = user['cat_name'] if 'cat_name' in user.keys() and user['cat_name'] else 'Cungpruy'
+    mascot_form = form('/settings',
+                       f'<div class="profile-row">{ui.cat_mini("happy", 58)}<div><strong>{e(cat_name)}</strong>'
+                       '<span class="meta">Maskot kucing penjaga tim di akunmu</span></div></div>' +
+                       field('Nama kucing maskot', 'cat_name', value=cat_name, extra='required maxlength="24"',
+                             hint='Maksimal 24 karakter. Kamu juga bisa ganti langsung lewat ikon pensil di balon kucing.') +
+                       f'<div class="form-actions">{button("Simpan nama kucing", "primary", "check")}</div>')
     return (header + '<div class="settings-grid">' +
             card('Profil', profile, icon_name='user') +
-            card('Kapasitas kerja', capacity + explain, icon_name='clock') + '</div>')
+            card('Kapasitas kerja', capacity + explain, icon_name='clock') +
+            card('Maskot kucing', mascot_form, icon_name='sparkles') + '</div>')
 
 
 # ===========================================================================

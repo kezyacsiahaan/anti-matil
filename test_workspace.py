@@ -79,6 +79,14 @@ class WorkspaceIntegration(unittest.TestCase):
         self.assertIn('Coding', self.get(a, '/my-tasks'))
         self.post(a, '/settings', capacity='12')
         with workspace.connect() as db: self.assertEqual(db.execute("SELECT capacity FROM users WHERE email='alice@example.test'").fetchone()[0], 12)
+        # Custom cat mascot naming via /cat/rename and /settings
+        self.post(a, '/cat/rename', cat_name='Mochi')
+        self.assertIn('Mochi &bull; PENJAGA TIM', self.get(a, '/'))
+        self.assertIn('Cungpruy &bull; PENJAGA TIM', self.get(b, '/'))  # per-user isolation
+        self.post(a, '/settings', cat_name='Boba')
+        self.assertIn('Boba &bull; PENJAGA TIM', self.get(a, '/settings'))
+        with self.assertRaises(HTTPError) as err: self.post(a, '/cat/rename', cat_name='x' * 25)
+        self.assertEqual(err.exception.code, 400); err.exception.close()
         with self.assertRaises(HTTPError) as err: self.post(a, '/settings', csrf=False, name='Hacker')
         self.assertEqual(err.exception.code, 403); err.exception.close()
         # Status change can return to My Tasks
