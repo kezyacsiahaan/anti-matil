@@ -30,6 +30,7 @@ ANTI MATIL menggabungkan pengelolaan tugas, analisis pemerataan beban, pencocoka
 | Smart Schedule Matcher | Rekomendasi waktu rapat berdasarkan ketersediaan anggota sepanjang durasi yang dipilih. |
 | Meeting booking | Pencatatan rapat yang disepakati ke kalender anggota. |
 | Discussion | Ruang diskusi dengan waktu pengiriman pesan. |
+| Activity Log | Riwayat kronologis aktivitas project (tugas, status, auto-balance, rapat, diskusi, review). |
 | Peer review | Evaluasi kontribusi, komunikasi, dan ketepatan waktu antaranggota. |
 | Cungpruy | Maskot kucing interaktif yang menjadi bagian dari identitas visual aplikasi. |
 
@@ -110,29 +111,25 @@ Cungpruy, maskot kucing asli ANTI MATIL, dihadirkan kembali sebagai elemen inter
 | Struktur data dan iterasi | Pengolahan daftar anggota, tugas, serta kandidat waktu rapat. |
 | Conditional logic | Validasi input, pemeriksaan kapasitas, status tugas, dan otorisasi. |
 | Greedy algorithm | Pemilihan alternatif redistribusi tugas secara bertahap. |
-| File dan database persistence | JSON pada aplikasi lama; SQLite pada workspace utama. |
+| File dan database persistence | SQLite (`workspace.sqlite3`) untuk akun, sesi, project, jadwal, dan activity log. |
 | Unit testing | Pengujian logika fairness, workload, workspace, serta desain. |
 
 ## 7. Struktur Repository
 
 ```text
 anti-matil/
-├── web_workspace.py       # Entry point aplikasi utama
-├── workspace.py           # Database, akun, kalender, pencocokan jadwal
+├── web_workspace.py       # Entry point aplikasi utama (HTTP server & routing)
+├── workspace.py           # Database SQLite, akun, kalender, pencocokan jadwal
 ├── logic.py               # Fairness, workload, auto-balance, peer review
+├── storage.py             # Konstanta domain, generator ID, helper Activity Log
 ├── pages.py               # Rendering halaman aplikasi
-├── ui.py                  # Komponen UI bersama
+├── ui.py                  # Komponen UI bersama & maskot Cungpruy
 ├── static/
 │   ├── workspace.css      # Stylesheet workspace utama
+│   ├── mascot.css         # Styling & animasi maskot Cungpruy
 │   ├── app.js             # Interaksi antarmuka utama
-│   ├── mascot.css         # Styling maskot pada redesign terbaru
-│   ├── style.css          # Stylesheet legacy
-│   └── mascot.js          # Implementasi maskot legacy
-├── templates/             # Template antarmuka legacy
-├── app.py                 # Entry point aplikasi single-group lama
-├── storage.py             # Penyimpanan JSON legacy
-├── views.py               # Rendering template legacy
-├── data.json              # Data aplikasi legacy
+│   ├── mascot.js          # Interaksi maskot Cungpruy
+│   └── Anti Matil Cat Logo (2).png
 ├── test_fairness.py
 ├── test_workload.py
 ├── test_workspace.py
@@ -160,8 +157,6 @@ PORT=8080 python3 web_workspace.py
 ```
 
 Kemudian buka `http://127.0.0.1:8080`. Tekan `Ctrl+C` pada terminal untuk menghentikan server.
-
-Versi single-group sebelumnya tetap tersedia melalui `python3 app.py`. Jangan menjalankan kedua aplikasi pada port yang sama.
 
 ## 9. Pengujian
 

@@ -37,6 +37,8 @@ class WorkspaceIntegration(unittest.TestCase):
         self.post(a,base+'/task/add',title='Testing',description='',pic=alice,hours='4',difficulty='Hard',deadline=str(dt)); self.assertIn('Before',self.get(a,base+'/fairness')); self.post(a,base+'/balance'); self.assertIn('Coding',self.get(b,'/my-tasks')); self.post(b,base+'/task/status',id=task,status='Done')
         self.post(b,base+'/review/add',reviewee=alice,contribution=4,communication=5,punctuality=4); self.assertIn('86.6',self.get(a,base+'/review'))
         self.post(a,base+'/comment',text='Hello team'); self.assertIn('Hello team',self.get(b,base))
+        act_html = self.get(a, base + '/activity')
+        self.assertIn('Activity Log', act_html); self.assertIn('Buat Project', act_html); self.assertIn('Auto-Balance', act_html); self.assertIn('Tambah Tugas', act_html)
         self.post(a,'/event/add',title='Private lecture',category='Kuliah',day='0',start='08:00',end='10:00',week=str(week),recurring='1')
         self.post(a,'/calendar/confirm',week=str(week)); self.post(b,'/calendar/confirm',week=str(week)); self.assertNotIn('Private lecture',self.get(b,base+'/schedule?week='+str(week)))
         with self.assertRaises(HTTPError): self.post(a,base+'/meeting',date=str(week),start=480,duration=60)

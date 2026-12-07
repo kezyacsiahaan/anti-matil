@@ -123,7 +123,7 @@ class DesignIntegration(unittest.TestCase):
         self.post(a, base + '/task/add', title='Testing', description='', pic=alice, hours='4', difficulty='Hard', deadline=str(dt))
 
         pages = ['/', '/projects', '/my-tasks', '/calendar', '/settings', base] + [
-            f'{base}/{tab}' for tab in ('tasks', 'fairness', 'schedule', 'review', 'team', 'discussion')]
+            f'{base}/{tab}' for tab in ('tasks', 'fairness', 'schedule', 'review', 'team', 'discussion', 'activity')]
         for path in pages:
             self.assert_identity(self.get(a, path), path)
 

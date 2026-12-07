@@ -603,7 +603,7 @@ def settings_page(user, form):
 PROJECT_TABS = [('overview', '', 'layout', 'Overview'), ('tasks', '/tasks', 'check-square', 'Tasks'),
                 ('team', '/team', 'users', 'Members'), ('fairness', '/fairness', 'scale', 'Fairness'),
                 ('schedule', '/schedule', 'grid', 'Schedule'), ('discussion', '/discussion', 'message', 'Discussion'),
-                ('review', '/review', 'star', 'Peer Review')]
+                ('review', '/review', 'star', 'Peer Review'), ('activity', '/activity', 'clock', 'Activity Log')]
 
 
 def project_shell(ctx, tab, content):
@@ -1175,3 +1175,52 @@ def review_tab(ctx):
                    'Evaluasi dapat diperbarui; satu evaluasi per pasangan anggota.</p>',
                    icon_name='chart')
     return f'<div class="review-grid">{form_html}{summary}</div>'
+
+
+# --- Activity Log ------------------------------------------------------------------
+
+ACTIVITY_TONES = {
+    'Buat Project': 'accent',
+    'Anggota Bergabung': 'info',
+    'Tambah Tugas': 'success',
+    'Edit Tugas': 'info',
+    'Ubah Status': 'info',
+    'Hapus Tugas': 'danger',
+    'Auto-Balance': 'warning',
+    'Peer Review': 'accent',
+    'Diskusi': 'neutral',
+    'Ubah Deadline': 'warning',
+    'Jadwalkan Rapat': 'success',
+}
+
+
+def activity_tab(ctx):
+    activities = ctx['d'].get('activity_log', [])
+    if not activities:
+        body = empty_state('clock', 'Belum ada aktivitas tercatat',
+                           'Setiap perubahan tugas, status, jadwal rapat, dan diskusi akan otomatis tercatat di sini.')
+        say = ui.cat_say(['Meow~ Belum ada riwayat aktivitas. Yuk mulai tambah tugas atau diskusi!'])
+        return say + card('Activity Log', body, subtitle='Riwayat aktivitas pengerjaan project.', icon_name='clock')
+
+    items = ''
+    for item in activities[:100]:
+        action = item.get('action', 'Aktivitas')
+        actor = item.get('actor', 'System')
+        desc = item.get('description', '')
+        ts = item.get('created_at', '')
+        tone = ACTIVITY_TONES.get(action, 'neutral')
+        items += (
+            f'<li class="activity-item">'
+            f'{avatar(actor)}'
+            f'<div class="activity-body">'
+            f'<div class="activity-head">'
+            f'<strong>{e(display_name(actor))}</strong>'
+            f'{badge(action, tone)}'
+            f'<span class="meta activity-time">{e(ts)}</span>'
+            f'</div>'
+            f'<p class="activity-desc">{e(desc)}</p>'
+            f'</div></li>'
+        )
+    say = ui.cat_say([f'Tercatat {len(activities)} aktivitas di project ini. Semua jejak perubahan rapi!'], 'ok')
+    return say + card('Activity Log', f'<ul class="activity-list">{items}</ul>',
+                      subtitle='Riwayat terbaru aktivitas anggota dalam project ini.', icon_name='clock')
