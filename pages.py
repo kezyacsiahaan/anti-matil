@@ -592,12 +592,17 @@ def settings_page(user, form):
                f'<li>{icon("info", 16)}<span>Nilai ini diatur manual dan berlaku <strong>per project</strong>, '
                'bukan dihitung otomatis dari kalender.</span></li></ul>')
     cat_name = user['cat_name'] if 'cat_name' in user.keys() and user['cat_name'] else 'Cungpruy'
+    cat_color = user['cat_color'] if 'cat_color' in user.keys() and user['cat_color'] in ui.CAT_COLORS else 'oren'
+    color_label = ui.CAT_COLORS[cat_color][0]
     mascot_form = form('/settings',
-                       f'<div class="profile-row">{ui.cat_mini("happy", 58)}<div><strong>{e(cat_name)}</strong>'
-                       '<span class="meta">Maskot kucing penjaga tim di akunmu</span></div></div>' +
+                       f'<div class="profile-row">{ui.cat_mini("happy", 64)}<div><strong>{e(cat_name)}</strong>'
+                       f'<span class="meta">Warna: {e(color_label)} · Maskot penjaga tim</span></div></div>' +
                        field('Nama kucing maskot', 'cat_name', value=cat_name, extra='required maxlength="24"',
-                             hint='Maksimal 24 karakter. Kamu juga bisa ganti langsung lewat ikon pensil di balon kucing.') +
-                       f'<div class="form-actions">{button("Simpan nama kucing", "primary", "check")}</div>')
+                             hint='Maksimal 24 karakter.') +
+                       f'<div class="field"><span class="field-label">Warna bulu &amp; kalung</span>'
+                       f'{ui.cat_color_swatches(cat_color, "cat-swatches is-lg")}'
+                       '<small class="hint">Klik lingkaran warna untuk langsung preview di semua kucing.</small></div>' +
+                       f'<div class="form-actions">{button("Simpan kustomisasi kucing", "primary", "check")}</div>')
     return (header + '<div class="settings-grid">' +
             card('Profil', profile, icon_name='user') +
             card('Kapasitas kerja', capacity + explain, icon_name='clock') +

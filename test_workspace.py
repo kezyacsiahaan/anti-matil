@@ -79,13 +79,21 @@ class WorkspaceIntegration(unittest.TestCase):
         self.assertIn('Coding', self.get(a, '/my-tasks'))
         self.post(a, '/settings', capacity='12')
         with workspace.connect() as db: self.assertEqual(db.execute("SELECT capacity FROM users WHERE email='alice@example.test'").fetchone()[0], 12)
-        # Custom cat mascot naming via /cat/rename and /settings
-        self.post(a, '/cat/rename', cat_name='Mochi')
-        self.assertIn('Mochi &bull; PENJAGA TIM', self.get(a, '/'))
-        self.assertIn('Cungpruy &bull; PENJAGA TIM', self.get(b, '/'))  # per-user isolation
-        self.post(a, '/settings', cat_name='Boba')
-        self.assertIn('Boba &bull; PENJAGA TIM', self.get(a, '/settings'))
+        # Custom cat mascot naming & color via /cat/rename and /settings
+        self.post(a, '/cat/rename', cat_name='Mochi', cat_color='tuxedo')
+        dash_a = self.get(a, '/')
+        self.assertIn('Mochi &bull; PENJAGA TIM', dash_a)
+        self.assertIn('cat-theme-tuxedo', dash_a)
+        dash_b = self.get(b, '/')
+        self.assertIn('Cungpruy &bull; PENJAGA TIM', dash_b)  # per-user isolation
+        self.assertIn('cat-theme-oren', dash_b)
+        self.post(a, '/settings', cat_name='Boba', cat_color='stroberi')
+        settings_a = self.get(a, '/settings')
+        self.assertIn('Boba &bull; PENJAGA TIM', settings_a)
+        self.assertIn('cat-theme-stroberi', settings_a)
         with self.assertRaises(HTTPError) as err: self.post(a, '/cat/rename', cat_name='x' * 25)
+        self.assertEqual(err.exception.code, 400); err.exception.close()
+        with self.assertRaises(HTTPError) as err: self.post(a, '/cat/rename', cat_name='Boba', cat_color='neon')
         self.assertEqual(err.exception.code, 400); err.exception.close()
         with self.assertRaises(HTTPError) as err: self.post(a, '/settings', csrf=False, name='Hacker')
         self.assertEqual(err.exception.code, 403); err.exception.close()

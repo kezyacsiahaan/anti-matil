@@ -29,6 +29,13 @@
   60%  { transform: scale(0.95, 1.07) translateY(-2px); }
   100% { transform: scale(1); }
 }
+@keyframes catShake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20%      { transform: translateX(-5px) rotate(-5deg); }
+  40%      { transform: translateX(5px) rotate(5deg); }
+  60%      { transform: translateX(-4px) rotate(-4deg); }
+  80%      { transform: translateX(4px) rotate(3deg); }
+}
 @keyframes heartRise {
   0%   { opacity: 0; transform: translateY(6px) scale(0.6); }
   25%  { opacity: 1; transform: translateY(-8px) scale(1.1); }
@@ -127,11 +134,16 @@
 }
 .cat-rename-form {
   display: flex;
-  gap: 5px;
-  align-items: center;
-  margin-bottom: 8px;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 9px;
 }
 .cat-rename-form.is-hidden { display: none; }
+.cat-rename-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
 .cat-rename-form input[type="text"] {
   flex: 1;
   min-width: 0;
@@ -147,6 +159,53 @@
   flex: 0 0 auto;
   padding: 4px 10px;
 }
+
+/* Pilihan warna kucing (swatches) */
+.cat-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cat-swatch {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+.cat-swatch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.cat-swatch-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 1.5px solid var(--ink);
+  display: block;
+  transition: transform 0.2s var(--ease-bounce), box-shadow 0.15s;
+}
+.cat-swatches.is-lg .cat-swatch-dot {
+  width: 30px;
+  height: 30px;
+}
+.cat-swatch:hover .cat-swatch-dot {
+  transform: scale(1.14);
+}
+.cat-swatch input:checked + .cat-swatch-dot {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
+}
+
+/* Palet tema warna bulu & kalung kucing */
+.cat-theme-oren     { --cat-fur: #FCE6B7; --cat-stripe: #E5A76C; --cat-belly: #FAF8EE; --cat-ear-in: #F2B894; --cat-collar: #D8EBF9; --cat-bell: #F2C96B; }
+.cat-theme-tuxedo   { --cat-fur: #5D4C46; --cat-stripe: #3F322E; --cat-belly: #FAF8EE; --cat-ear-in: #D8A89A; --cat-collar: #FCE6B7; --cat-bell: #F2C96B; }
+.cat-theme-abu      { --cat-fur: #C8CED6; --cat-stripe: #8E97A4; --cat-belly: #F5F6F8; --cat-ear-in: #E7B8B0; --cat-collar: #FCE6B7; --cat-bell: #F2C96B; }
+.cat-theme-putih    { --cat-fur: #FAF8EE; --cat-stripe: #DED8C8; --cat-belly: #FFFFFF; --cat-ear-in: #F4C0B2; --cat-collar: #D8EBF9; --cat-bell: #F2C96B; }
+.cat-theme-cokelat  { --cat-fur: #CFA584; --cat-stripe: #9C6D4B; --cat-belly: #F7EFE4; --cat-ear-in: #E5A992; --cat-collar: #D7D4B1; --cat-bell: #F2C96B; }
+.cat-theme-matcha   { --cat-fur: #D7D4B1; --cat-stripe: #A8A47B; --cat-belly: #FAF8EE; --cat-ear-in: #EAB99C; --cat-collar: #FCE6B7; --cat-bell: #F2C96B; }
+.cat-theme-stroberi { --cat-fur: #F6D3CC; --cat-stripe: #DC9B8F; --cat-belly: #FFF8F5; --cat-ear-in: #EBA399; --cat-collar: #D8EBF9; --cat-bell: #F2C96B; }
 .cat-close {
   border: none;
   background: transparent;
@@ -217,14 +276,18 @@
   animation: catBreathe 3.4s ease-in-out infinite;
 }
 .cat-mascot.is-boing .cat-avatar-btn { animation: catBoing 0.45s var(--ease-bounce); }
+.cat-mascot.is-shake .cat-avatar-btn { animation: catShake 0.42s ease-in-out; }
 .cat-tail { transform-origin: 87px 92px; animation: catTailWag 2.6s ease-in-out infinite; }
+.cat-mascot.expr-grumpy .cat-tail { animation-duration: 0.45s; }
 .cat-ear-l { transform-origin: 36px 42px; animation: catEarTwitch 5.5s ease-in-out infinite; }
 .cat-ear-r { transform-origin: 80px 42px; animation: catEarTwitch 6.8s ease-in-out 1.4s infinite; }
 .cat-eyes-open { transform-origin: 58px 56px; animation: catBlink 4.6s ease-in-out infinite; transition: opacity 0.14s ease; }
 .cat-eyes-happy,
 .cat-eyes-star,
 .cat-eyes-shy,
-.cat-mouth-open { opacity: 0; transition: opacity 0.14s ease; }
+.cat-eyes-grumpy,
+.cat-mouth-open,
+.cat-mouth-grumpy { opacity: 0; transition: opacity 0.14s ease; }
 .cat-blush { opacity: 0.55; transition: opacity 0.2s ease; }
 
 /* Variasi ekspresi saat Cungpruy diklik / dielus */
@@ -232,11 +295,21 @@
 .cat-mascot.expr-star .cat-eyes-open,
 .cat-mascot.expr-shy .cat-eyes-open { opacity: 0; }
 
+/* Saat marah, mata terbuka tetap kelihatan & melotot mengikuti kursor (tanpa berkedip) */
+.cat-mascot.expr-grumpy .cat-eyes-open { opacity: 1; animation: none; }
+
 .cat-mascot.expr-happy .cat-eyes-happy { opacity: 1; }
 .cat-mascot.expr-star .cat-eyes-star { opacity: 1; }
 .cat-mascot.expr-star .cat-mouth-normal { opacity: 0; }
 .cat-mascot.expr-star .cat-mouth-open { opacity: 1; }
 .cat-mascot.expr-shy .cat-eyes-shy { opacity: 1; }
+.cat-mascot.expr-grumpy .cat-eyes-grumpy { opacity: 1; }
+.cat-mascot.expr-grumpy .cat-mouth-normal { opacity: 0; }
+.cat-mascot.expr-grumpy .cat-mouth-grumpy { opacity: 1; }
+.cat-mascot.expr-grumpy .cat-bubble { background: var(--bay); }
+.cat-mascot.expr-grumpy .cat-ear-l { transform: rotate(-16deg); animation: none; }
+.cat-mascot.expr-grumpy .cat-ear-r { transform: rotate(16deg); animation: none; }
+.cat-mascot.expr-grumpy .cat-blush { opacity: 0.95; }
 
 .cat-mascot.expr-happy .cat-blush,
 .cat-mascot.expr-star .cat-blush,

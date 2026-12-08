@@ -18,20 +18,22 @@
   const leftPupil = document.getElementById("cat-pupil-l");
   const rightPupil = document.getElementById("cat-pupil-r");
 
+  const VALID_COLORS = ["oren", "tuxedo", "abu", "putih", "cokelat", "matcha", "stroberi"];
   const isSigned = widget.dataset.signed === "1";
   let catName = (widget.dataset.catName || "Cungpruy").trim() || "Cungpruy";
+  let catColor = VALID_COLORS.indexOf(widget.dataset.catColor) !== -1 ? widget.dataset.catColor : "oren";
 
-  // Untuk pengunjung yang belum login, pakai nama custom dari localStorage jika ada
-  if (!isSigned) {
-    try {
-      const savedName = (localStorage.getItem("antimatil_cat_name") || "").trim();
-      if (savedName) {
-        catName = savedName.slice(0, 24);
-        applyCatNameUI(catName);
-      }
-    } catch (_) {
-      // Abaikan jika storage diblokir
-    }
+  function applyCatColorUI(color) {
+    if (VALID_COLORS.indexOf(color) === -1) return;
+    catColor = color;
+    widget.dataset.catColor = color;
+    VALID_COLORS.forEach(function (c) {
+      document.body.classList.remove("cat-theme-" + c);
+    });
+    document.body.classList.add("cat-theme-" + color);
+    document.querySelectorAll('input[data-cat-color-pick="' + color + '"]').forEach(function (inp) {
+      inp.checked = true;
+    });
   }
 
   function applyCatNameUI(name) {
@@ -44,6 +46,16 @@
       catBtn.setAttribute("aria-label", "Elus " + name);
     }
     if (renameInput) renameInput.value = name;
+  }
+
+  // Untuk pengunjung yang belum login, pakai nama & warna custom dari localStorage jika ada
+  if (!isSigned) {
+    try {
+      const savedName = (localStorage.getItem("antimatil_cat_name") || "").trim();
+      if (savedName) applyCatNameUI(savedName.slice(0, 24));
+      const savedColor = (localStorage.getItem("antimatil_cat_color") || "").trim();
+      if (VALID_COLORS.indexOf(savedColor) !== -1) applyCatColorUI(savedColor);
+    } catch (_) {}
   }
 
   let tips = [];
@@ -66,9 +78,21 @@
     ];
   }
 
-  const ALL_EXPRS = ["expr-happy", "expr-star", "expr-shy"];
+  function getGrumpyReactions() {
+    return [
+      "HISS!! Kebanyakan dielus! Ngerjain tugas dulu sana, jangan ganggu " + catName + "!",
+      "MEOW!! Stop dulu elusnya! " + catName + " lagi ngambek nih!",
+      "Kena cakar nih lama-lama!! Kasih jeda bentar biar " + catName + " baikan!",
+      "Hmph! " + catName + " bukan squishy ya! Tunggu 5 detik baru elus lagi!",
+    ];
+  }
+
+  const ALL_EXPRS = ["expr-happy", "expr-star", "expr-shy", "expr-grumpy"];
   let tipIdx = 0;
   let petIdx = 0;
+  let grumpyIdx = 0;
+  let petStreak = 0;
+  let streakTimer = null;
   let petTotal = parseInt(localStorage.getItem("antimatil_cat_pets") || "0", 10) || 0;
   let exprTimer = null;
 
@@ -86,7 +110,7 @@
     }, 1050);
   }
 
-  function showExpression(exprClass, symbol, message) {
+  function showExpression(exprClass, symbol, message, durationMs) {
     if (msgEl && message) msgEl.textContent = message;
     if (bubble) bubble.classList.remove("is-hidden");
 
@@ -95,13 +119,14 @@
     });
     if (exprClass) widget.classList.add(exprClass);
 
-    widget.classList.remove("is-boing");
+    const animCls = exprClass === "expr-grumpy" ? "is-shake" : "is-boing";
+    widget.classList.remove("is-boing", "is-shake");
     void widget.offsetWidth;
-    widget.classList.add("is-boing");
+    widget.classList.add(animCls);
 
     spawnParticle(symbol || "♥");
     window.setTimeout(function () {
-      spawnParticle("✦");
+      spawnParticle(exprClass === "expr-grumpy" ? "!" : "✦");
     }, 140);
 
     if (exprTimer) window.clearTimeout(exprTimer);
@@ -109,13 +134,38 @@
       ALL_EXPRS.forEach(function (c) {
         widget.classList.remove(c);
       });
-    }, 1900);
+    }, durationMs || 1900);
   }
 
   function petCat() {
     petTotal += 1;
+    petStreak += 1;
     localStorage.setItem("antimatil_cat_pets", String(petTotal));
     if (petCountEl) petCountEl.textContent = String(petTotal);
+
+    // Kalau dibiarkan istirahat 4.5 detik, kucing tenang & baikan lagi
+    if (streakTimer) window.clearTimeout(streakTimer);
+    streakTimer = window.setTimeout(function () {
+      petStreak = 0;
+    }, 4500);
+
+    if (petStreak === 5) {
+      showExpression(
+        "expr-grumpy",
+        "!",
+        "Hmph... udah cukup ya elusnya, bulu " + catName + " mulai kusut nih!",
+        2600
+      );
+      return;
+    }
+
+    if (petStreak >= 6) {
+      const grumpyLines = getGrumpyReactions();
+      const line = grumpyLines[grumpyIdx % grumpyLines.length];
+      grumpyIdx += 1;
+      showExpression("expr-grumpy", "💢", line, 3200);
+      return;
+    }
 
     const reactions = getPetReactions();
     const reaction = reactions[petIdx % reactions.length];
@@ -128,6 +178,17 @@
     tipIdx += 1;
     showExpression("expr-star", "✦", line);
   }
+
+  // Live preview warna kucing saat swatch diklik (di balon maupun halaman Settings)
+  document.querySelectorAll("input[data-cat-color-pick]").forEach(function (inp) {
+    inp.addEventListener("change", function () {
+      applyCatColorUI(inp.value);
+      widget.classList.remove("is-boing");
+      void widget.offsetWidth;
+      widget.classList.add("is-boing");
+      spawnParticle("✦");
+    });
+  });
 
   if (renameBtn && renameForm) {
     renameBtn.addEventListener("click", function () {
@@ -144,10 +205,14 @@
       e.preventDefault();
       const nextName = (renameInput ? renameInput.value : "").trim().slice(0, 24);
       if (!nextName) return;
+      const checkedColor = renameForm.querySelector('input[name="cat_color"]:checked');
+      const nextColor = checkedColor ? checkedColor.value : catColor;
       try {
         localStorage.setItem("antimatil_cat_name", nextName);
+        localStorage.setItem("antimatil_cat_color", nextColor);
       } catch (_) {}
       applyCatNameUI(nextName);
+      applyCatColorUI(nextColor);
       renameForm.classList.add("is-hidden");
       showExpression("expr-star", "♥", "Meow~ Sekarang panggil aku " + nextName + " ya!");
     });

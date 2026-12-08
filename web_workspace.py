@@ -317,13 +317,15 @@ class Handler(BaseHTTPRequestHandler):
                 if path == '/settings':
                     return self.save_settings(db, form, get)
                 if path == '/cat/rename':
-                    cat_name = get('cat_name')
+                    cat_name = get('cat_name') or self.user['cat_name']
+                    cat_color = get('cat_color') or (self.user['cat_color'] if 'cat_color' in self.user.keys() else 'oren')
                     assert_valid(0 < len(cat_name) <= 24, 'Nama kucing harus 1–24 karakter')
-                    db.execute('UPDATE users SET cat_name=? WHERE id=?', (cat_name, uid))
+                    assert_valid(cat_color in ui.CAT_COLORS, 'Warna kucing tidak valid')
+                    db.execute('UPDATE users SET cat_name=?, cat_color=? WHERE id=?', (cat_name, cat_color, uid))
                     db.commit()
                     nxt = get('next')
                     dest = nxt if nxt.startswith('/') and not nxt.startswith('//') else self.back_link()
-                    return self.redirect(dest, f'Nama kucing diganti jadi {cat_name}!')
+                    return self.redirect(dest, f'Kucing {cat_name} diperbarui!')
                 if path == '/create':
                     title, course, desc = get('title'), get('course'), get('description')
                     deadline = date.fromisoformat(get('deadline')).isoformat()
@@ -417,11 +419,13 @@ class Handler(BaseHTTPRequestHandler):
             assert_valid(1 <= cap <= 80, 'Kapasitas tidak valid')
             db.execute('UPDATE users SET capacity=? WHERE id=?', (cap, uid))
             saved.append('Kapasitas disimpan.')
-        if 'cat_name' in form:
-            cat_name = get('cat_name')
+        if 'cat_name' in form or 'cat_color' in form:
+            cat_name = get('cat_name') if 'cat_name' in form else self.user['cat_name']
+            cat_color = get('cat_color') if 'cat_color' in form else (self.user['cat_color'] if 'cat_color' in self.user.keys() else 'oren')
             assert_valid(0 < len(cat_name) <= 24, 'Nama kucing harus 1–24 karakter')
-            db.execute('UPDATE users SET cat_name=? WHERE id=?', (cat_name, uid))
-            saved.append(f'Nama kucing diganti jadi {cat_name}.')
+            assert_valid(cat_color in ui.CAT_COLORS, 'Warna kucing tidak valid')
+            db.execute('UPDATE users SET cat_name=?, cat_color=? WHERE id=?', (cat_name, cat_color, uid))
+            saved.append(f'Maskot {cat_name} disimpan.')
         db.commit()
         return self.redirect('/settings', ' '.join(saved) or 'Tidak ada perubahan.')
 

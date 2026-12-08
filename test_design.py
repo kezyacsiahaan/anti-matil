@@ -35,14 +35,16 @@ class CungpruyComponents(unittest.TestCase):
                      'cat-close-btn', 'cat-pet-count', 'cat-particles', 'cat-pupil-l', 'cat-pupil-r',
                      'cat-rename-btn', 'cat-rename-form', 'cat-rename-input', 'cat-name-label'):
             self.assertIn(f'id="{hook}"', html)
-        for part in ('cat-eyes-open', 'cat-eyes-happy', 'cat-eyes-star', 'cat-eyes-shy', 'cat-tail'):
+        for part in ('cat-eyes-open', 'cat-eyes-happy', 'cat-eyes-star', 'cat-eyes-shy', 'cat-eyes-grumpy', 'cat-mouth-grumpy', 'cat-tail'):
             self.assertIn(part, html)
 
     def test_widget_custom_cat_name_is_escaped(self):
-        html = ui.mascot_widget(cat_name='<Mochi>', csrf='tok')
+        html = ui.mascot_widget(cat_name='<Mochi>', cat_color='tuxedo', csrf='tok')
         self.assertIn('&lt;Mochi&gt; &bull; PENJAGA TIM', html)
         self.assertNotIn('<Mochi>', html)
         self.assertIn('action="/cat/rename"', html)
+        self.assertIn('data-cat-color="tuxedo"', html)
+        self.assertIn('data-cat-color-pick="tuxedo" checked', html)
 
     def test_cat_say_is_escaped(self):
         html = ui.cat_say(['<script>alert(1)</script>'], 'warn')
