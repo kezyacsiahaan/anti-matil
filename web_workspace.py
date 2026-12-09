@@ -16,7 +16,7 @@ from urllib.parse import urlsplit, parse_qs, unquote, urlencode
 from workspace import (connect, password_hash, verify, week_start, minutes, clock, events_for, overlaps,
                        matching, project_data, save_project)
 from logic import (compute_member_workloads, suggest_redistribution, execute_auto_balance,
-                   compute_peer_review_summary)
+                   choose_best_pic, compute_peer_review_summary)
 from storage import add_activity, new_id
 import pages
 import ui
@@ -480,15 +480,23 @@ class Handler(BaseHTTPRequestHandler):
             title, pic, diff, desc = get('title'), get('pic'), get('difficulty'), get('description')
             hours = float(get('hours'))
             deadline = date.fromisoformat(get('deadline')).isoformat()
+            auto_assigned = (action == 'task/add' and pic == '__auto__')
             assert_valid(0 < len(title) <= 100 and len(desc) <= 500 and math.isfinite(hours) and 0.5 <= hours <= 80
-                         and pic in names and diff in DIFFICULTIES, 'Detail tugas tidak valid')
+                         and diff in DIFFICULTIES, 'Detail tugas tidak valid')
+            if auto_assigned:
+                pic = choose_best_pic(d, hours, diff)
+            assert_valid(pic in names, 'PIC tidak valid')
             t.update(title=title, hours=hours, pic=pic, difficulty=diff, description=desc, deadline=deadline)
             if action == 'task/add':
-                add_activity(d, 'Tambah Tugas', f'Tugas "{title}" ditambahkan untuk {ui.display_name(pic)} ({hours:g} jam, {diff}).', actor=mine)
+                suffix = ' [Auto-PIC]' if auto_assigned else ''
+                add_activity(d, 'Tambah Tugas', f'Tugas "{title}" ditambahkan untuk {ui.display_name(pic)} ({hours:g} jam, {diff}){suffix}.', actor=mine)
             else:
                 add_activity(d, 'Edit Tugas', f'Tugas "{title}" diperbarui (PIC: {ui.display_name(pic)}, {hours:g} jam, {diff}).', actor=mine)
             dest += '/tasks'
-            msg = 'Tugas ditambahkan.' if action == 'task/add' else 'Tugas diperbarui.'
+            if auto_assigned:
+                msg = f'Tugas ditambahkan otomatis ke {ui.display_name(pic)} (beban paling seimbang).'
+            else:
+                msg = 'Tugas ditambahkan.' if action == 'task/add' else 'Tugas diperbarui.'
         elif action in ('task/status', 'task/delete'):
             t = next((t for t in d['tasks'] if t['id'] == get('id')), None)
             assert_valid(t is not None, 'Tugas tidak ditemukan')
@@ -511,7 +519,8 @@ class Handler(BaseHTTPRequestHandler):
                 dest = get('next')
         elif action == 'balance':
             assert_valid(owner, 'Hanya owner dapat menerapkan Auto-Balance')
-            moves = execute_auto_balance(d, max_moves=1)
+            max_moves = 5 if get('mode') == 'all' else 1
+            moves = execute_auto_balance(d, max_moves=max_moves)
             for mv in moves:
                 add_activity(d, 'Auto-Balance', f'Tugas "{mv["task_title"]}" dipindahkan dari {ui.display_name(mv["from_member"])} ke {ui.display_name(mv["to_member"])}.', actor=mine)
             msg = f'{len(moves)} tugas dipindahkan.'

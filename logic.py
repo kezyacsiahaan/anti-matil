@@ -242,6 +242,49 @@ def suggest_any_balance_move(data: dict[str, Any]) -> dict[str, Any] | None:
     return suggest_redistribution(data)
 
 
+def choose_best_pic(data: dict[str, Any], hours: float, difficulty: str = "Medium") -> str | None:
+    """
+    Memilih PIC otomatis terbaik untuk tugas baru (durasi `hours`, kesulitan `difficulty`):
+    1. Prioritaskan anggota yang masih muat kapasitasnya (`active_hours + hours <= weekly_capacity`).
+    2. Maksimalkan Jain's Fairness Index setelah penambahan tugas.
+    3. Tie-break: rasio beban terkecil, persentase kapasitas terkecil, skor aktif terkecil.
+    """
+    members = compute_member_workloads(data)["members"]
+    if not members:
+        return None
+    if len(members) == 1:
+        return members[0]["name"]
+
+    score = round(float(hours) * get_difficulty_weight(difficulty), 2)
+    ratios = {m["name"]: m["workload_ratio"] for m in members}
+
+    best_name = members[0]["name"]
+    best_key = None
+    for m in members:
+        new_hours = m["active_hours"] + float(hours)
+        fits_capacity = 1 if new_hours <= m["weekly_capacity"] + 1e-9 else 0
+        excess = max(0.0, new_hours - m["weekly_capacity"])
+        new_ratio = (m["active_score"] + score) / m["weekly_capacity"]
+        trial = ratios.copy()
+        trial[m["name"]] = new_ratio
+        fairness = _jain_index(list(trial.values())) or 0.0
+        new_cap_pct = new_hours / m["weekly_capacity"]
+
+        # Tuple lebih besar = lebih baik
+        key = (
+            fits_capacity,
+            round(-excess, 6),
+            round(fairness, 6),
+            round(-new_ratio, 6),
+            round(-new_cap_pct, 6),
+            round(-m["active_score"], 6),
+        )
+        if best_key is None or key > best_key:
+            best_key = key
+            best_name = m["name"]
+    return best_name
+
+
 def execute_auto_balance(data: dict[str, Any], max_moves: int = 1) -> list[dict[str, Any]]:
     """Memindahkan hingga `max_moves` tugas aktif untuk menyeimbangkan beban tim."""
     moves: list[dict[str, Any]] = []

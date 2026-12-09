@@ -1,7 +1,7 @@
 import unittest
 from copy import deepcopy
 from logic import (compute_member_workloads, calculate_fairness_index,
-                   suggest_redistribution, execute_auto_balance)
+                   suggest_redistribution, execute_auto_balance, choose_best_pic)
 
 
 def member(name, capacity):
@@ -89,6 +89,12 @@ class TestAutoBalance(unittest.TestCase):
         for rec in execute_auto_balance(self.data, 5):
             self.assertGreaterEqual(rec['fairness_after'], rec['fairness_before'])
             self.assertLessEqual(rec['to_cap_after'], 100)
+
+    def test_choose_best_pic_picks_lightest_safe_member(self):
+        self.assertEqual(choose_best_pic(self.data, 2, 'Medium'), 'C')
+        # If C has no capacity left, picks B (fits capacity) over overloaded A
+        self.data['members'][2]['weekly_capacity'] = 6
+        self.assertEqual(choose_best_pic(self.data, 2, 'Medium'), 'B')
 
 
 if __name__ == '__main__':

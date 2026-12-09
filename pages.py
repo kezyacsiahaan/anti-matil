@@ -735,14 +735,17 @@ def task_fields(ctx, task=None):
     p = ctx['p']
     options = [(m['name'], display_name(m['name'])) for m in ctx['d']['members']]
     t = task or {}
+    if task is None and len(options) >= 2:
+        options = [('__auto__', 'Auto-pilih PIC (beban paling seimbang)')] + options
+    default_pic = t.get('pic', '__auto__' if (task is None and len(ctx['d']['members']) >= 2) else ctx['mine'])
     return (field('Nama tugas', 'title', value=t.get('title', ''), extra='required maxlength="100" placeholder="Misal: Implementasi fitur login"') +
             textarea('Deskripsi', 'description', t.get('description', ''), 'maxlength="500" placeholder="Detail singkat (opsional)"') +
-            '<div class="form-grid">' + select('PIC (penanggung jawab)', 'pic', options, t.get('pic', ctx['mine'])) +
+            '<div class="form-grid">' + select('PIC (penanggung jawab)', 'pic', options, default_pic) +
             field('Deadline', 'deadline', 'date', t.get('deadline', p['deadline']), 'required') + '</div>' +
             '<div class="form-grid">' +
             field('Estimasi jam', 'hours', 'number', t.get('hours', 2), 'required min="0.5" max="80" step="0.5"') +
             select('Kesulitan', 'difficulty', [(x, x) for x in DIFFICULTIES], t.get('difficulty', 'Medium')) + '</div>' +
-            '<p class="hint">Skor beban = jam × bobot kesulitan (Easy 1.0 · Medium 1.5 · Hard 2.0).</p>')
+            '<p class="hint">Skor beban = jam × bobot kesulitan (Easy 1.0 · Medium 1.5 · Hard 2.0). Pilih Auto-PIC agar sistem membagi otomatis ke anggota paling seimbang.</p>')
 
 
 def task_card(ctx, t):
@@ -919,9 +922,15 @@ def fairness_tab(ctx):
     x = ctx.get('suggestion')
     if x:
         delta = round(x['fairness_after'] - x['fairness_before'], 2)
-        apply_btn = (ctx['form'](base + '/balance', button('Terapkan rekomendasi', 'primary', 'sparkles',
-                                                            'data-confirm="Pindahkan tugas ini sesuai rekomendasi?"'))
-                     if ctx['owner'] else f'<p class="muted">{icon("lock", 14)} Hanya owner yang dapat menerapkan rekomendasi.</p>')
+        apply_btn = (
+            '<div class="form-actions" style="justify-content:flex-start">' +
+            ctx['form'](base + '/balance', button('Terapkan rekomendasi', 'primary', 'sparkles',
+                                                  'data-confirm="Pindahkan tugas ini sesuai rekomendasi?"'), cls='inline-form') +
+            ctx['form'](base + '/balance', hidden('mode', 'all') +
+                        button('Ratakan semua', 'secondary', 'scale',
+                               'data-confirm="Jalankan Auto-Balance otomatis hingga beban tim seimbang?"'), cls='inline-form') +
+            '</div>'
+            if ctx['owner'] else f'<p class="muted">{icon("lock", 14)} Hanya owner yang dapat menerapkan rekomendasi.</p>')
         balance = card(
             'Smart Auto-Balance',
             f'<div class="move"><div class="move-task"><span class="eyebrow">Pindahkan tugas</span><strong>{e(x["task_title"])}</strong>'
