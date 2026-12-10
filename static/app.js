@@ -297,4 +297,42 @@
       }, 1900);
     });
   });
+
+  // ---- Search My Tasks (#my-task-search) -------------------------------------------
+  var taskSearch = document.getElementById('my-task-search');
+  if (taskSearch) {
+    var emptyNotice = document.getElementById('my-task-search-empty');
+    taskSearch.addEventListener('input', function () {
+      var q = taskSearch.value.trim().toLowerCase();
+      var visibleTotal = 0;
+      $$('.task-list').forEach(function (list) {
+        var rows = $$('.task-row', list);
+        var visibleInGroup = 0;
+        rows.forEach(function (row) {
+          var match = !q || row.textContent.toLowerCase().indexOf(q) !== -1;
+          row.hidden = !match;
+          if (match) { visibleInGroup += 1; visibleTotal += 1; }
+        });
+        var section = list.closest('.card');
+        if (section) section.hidden = (q !== '' && visibleInGroup === 0);
+      });
+      if (emptyNotice) emptyNotice.hidden = !(q !== '' && visibleTotal === 0);
+    });
+  }
+
+  // ---- Discussion Character Counter ([data-char-counter]) --------------------------
+  $$('[data-char-counter]').forEach(function (field) {
+    var form = field.closest('form');
+    var countEl = form ? form.querySelector('[data-char-count]') : null;
+    if (!countEl) return;
+    var counterWrap = countEl.closest('.character-counter');
+    var maxLen = parseInt(field.getAttribute('maxlength') || '500', 10) || 500;
+    var update = function () {
+      var len = field.value.length;
+      countEl.textContent = String(len);
+      if (counterWrap) counterWrap.classList.toggle('is-near-limit', len >= maxLen - 50);
+    };
+    field.addEventListener('input', update);
+    update();
+  });
 })();

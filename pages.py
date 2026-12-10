@@ -414,8 +414,16 @@ def projects_page(summaries, form, today, auto_create=False, auto_join=False):
 def my_tasks_page(summaries, form, today):
     my_tasks = [(s['p'], t) for s in summaries for t in s['d']['tasks'] if t['pic'] == s['mine']]
     header = page_header('My Tasks', 'Tugas yang menjadi tanggung jawabmu di semua project.')
+    search_html = '''
+    <div class="search-tools">
+        <input type="search"
+            id="my-task-search"
+            placeholder="Cari tugas atau nama project..."
+            aria-label="Cari tugas">
+    </div>
+    '''
     if not my_tasks:
-        return header + card(body=empty_state(
+        return header + search_html + card(body=empty_state(
             'inbox', 'Belum ada tugas untukmu',
             'Saat anggota tim menunjukmu sebagai PIC sebuah tugas, tugas itu akan muncul di sini.',
             link_button('Buka My Projects', '/projects', 'secondary', 'folder')))
@@ -441,7 +449,7 @@ def my_tasks_page(summaries, form, today):
     stats = ('<div class="stats">' + stat('Aktif', len(active), icon_name='check-square') +
              stat('Terlambat', len(groups[0][2]), icon_name='alert', tone='danger' if groups[0][2] else 'accent') +
              stat('Selesai', f'{len(done)} ({pct}%)', icon_name='check-circle', tone='success') + '</div>')
-    return header + stats + html
+    return header + search_html + stats + html + '<p id="my-task-search-empty" class="card muted" hidden>Tidak ada tugas yang cocok dengan pencarianmu.</p>'
 
 
 # ===========================================================================
@@ -1123,8 +1131,13 @@ def discussion_tab(ctx):
                              'Mulai percakapan: bagikan update, tanyakan kendala, atau sepakati keputusan tim.')
     composer = ctx['form'](ctx['base'] + '/comment',
                            f'{avatar(ctx["mine"])}<label class="sr-only" for="comment-text">Pesan</label>'
+                           '<div class="composer-input-wrap">'
                            '<textarea id="comment-text" name="text" rows="2" required maxlength="500" '
-                           'placeholder="Tulis pesan untuk tim… (Ctrl + Enter untuk kirim)" data-submit-shortcut></textarea>' +
+                           'placeholder="Tulis pesan untuk tim… (Ctrl + Enter untuk kirim)" '
+                           'data-submit-shortcut data-char-counter></textarea>'
+                           '<p class="character-counter">'
+                           '<span data-char-count>0</span>/500 karakter'
+                           '</p></div>' +
                            button('Kirim', 'primary', 'send'), cls='composer')
     return card('Diskusi kelompok', thread + composer,
                 subtitle='Pesan terlihat oleh semua anggota project ini.', icon_name='message', cls='discussion')
