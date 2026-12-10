@@ -25,7 +25,8 @@ ANTI MATIL menggabungkan pengelolaan tugas, analisis pemerataan beban, pencocoka
 | Personal dashboard | Ringkasan tugas pribadi, progres, jadwal, rapat, dan deadline. |
 | Task management | Pengelolaan PIC, estimasi durasi, kesulitan, deadline, serta status To Do, In Progress, dan Done. |
 | Fairness analytics | Analisis beban berbobot, pemakaian kapasitas, dan Jain's Fairness Index. |
-| Advanced Auto-Balance | Rekomendasi perpindahan tugas berdasarkan kapasitas dan pemerataan. |
+| Advanced Auto-Balance | Rekomendasi perpindahan tugas (1 tugas / ratakan semua) serta Auto-PIC berdasarkan kapasitas dan pemerataan. |
+| Barter Tugas | Penawaran tukar tugas sukarela antaranggota dengan persetujuan penerima dan pertukaran PIC otomatis. |
 | Personal calendar | Aktivitas rutin mingguan dan aktivitas satu kali, pemeriksaan bentrok, serta konfirmasi ketersediaan. |
 | Smart Schedule Matcher | Rekomendasi waktu rapat berdasarkan ketersediaan anggota sepanjang durasi yang dipilih. |
 | Meeting booking | Pencatatan rapat yang disepakati ke kalender anggota. |

@@ -43,6 +43,27 @@ class WorkspaceIntegration(unittest.TestCase):
         self.post(a, base + '/task/add', title='UI 1', description='', pic=alice, hours='3', difficulty='Medium', deadline=str(dt))
         self.post(a, base + '/task/add', title='UI 2', description='', pic=alice, hours='3', difficulty='Medium', deadline=str(dt))
         self.post(a, base + '/balance', mode='all')
+        # Barter Tugas: Alice offers one of her active tasks to swap with Bob's active task ('Docs')
+        with workspace.connect() as db:
+            d_now = workspace.project_data(db, db.execute('SELECT * FROM projects WHERE id=?', (pid,)).fetchone())
+            a_task = next(t for t in d_now['tasks'] if t['pic'] == alice and t['status'] != 'Done')
+            b_task = next(t for t in d_now['tasks'] if t['pic'] == bob and t['status'] != 'Done')
+        self.post(a, base + '/barter/create', offered_task_id=a_task['id'], requested_task_id=b_task['id'], reason='Tukar sesuai keahlian')
+        barter_page = self.get(b, base + '/barter')
+        self.assertIn('Tukar sesuai keahlian', barter_page)
+        self.assertIn('Terima &amp; tukar', barter_page)
+        with workspace.connect() as db:
+            d_now = workspace.project_data(db, db.execute('SELECT * FROM projects WHERE id=?', (pid,)).fetchone())
+            bid = d_now['barters'][0]['id']
+        # Bob accepts -> PICs automatically swap & recorded in Activity Log
+        self.post(b, base + '/barter/respond', id=bid, decision='accept')
+        with workspace.connect() as db:
+            d_after = workspace.project_data(db, db.execute('SELECT * FROM projects WHERE id=?', (pid,)).fetchone())
+            t_map = {t['id']: t for t in d_after['tasks']}
+            self.assertEqual(t_map[a_task['id']]['pic'], bob)
+            self.assertEqual(t_map[b_task['id']]['pic'], alice)
+            self.assertEqual(d_after['barters'][0]['status'], 'accepted')
+        self.assertIn('Barter Diterima', self.get(a, base + '/activity'))
         self.post(b,base+'/review/add',reviewee=alice,contribution=4,communication=5,punctuality=4); self.assertIn('86.6',self.get(a,base+'/review'))
         self.post(a,base+'/comment',text='Hello team'); self.assertIn('Hello team',self.get(b,base))
         act_html = self.get(a, base + '/activity')

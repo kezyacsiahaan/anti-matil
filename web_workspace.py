@@ -16,7 +16,7 @@ from urllib.parse import urlsplit, parse_qs, unquote, urlencode
 from workspace import (connect, password_hash, verify, week_start, minutes, clock, events_for, overlaps,
                        matching, project_data, save_project)
 from logic import (compute_member_workloads, suggest_redistribution, execute_auto_balance,
-                   choose_best_pic, compute_peer_review_summary)
+                   choose_best_pic, calc_task_score, compute_peer_review_summary)
 from storage import add_activity, new_id
 import pages
 import ui
@@ -56,6 +56,10 @@ def rename_member(db, uid, old_name, new_name):
         for a in d.get('activity_log', []):
             if a.get('actor') == old_label:
                 a['actor'] = new_label
+        for b in d.get('barters', []):
+            for key in ('sender', 'receiver'):
+                if b.get(key) == old_label:
+                    b[key] = new_label
         save_project(db, p['id'], d)
 
 
@@ -219,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.calendar(db, q, msg)
                 if path == '/settings':
                     return self.page('Settings', pages.settings_page(self.user, self.form), msg, active='settings')
-                m = re.fullmatch(r'/p/(\d+)(?:/(tasks|fairness|schedule|review|team|discussion|activity))?', path)
+                m = re.fullmatch(r'/p/(\d+)(?:/(tasks|fairness|schedule|review|team|discussion|barter|activity))?', path)
                 if m:
                     p = self.project(db, int(m[1]))
                     if p:
@@ -274,6 +278,8 @@ class Handler(BaseHTTPRequestHandler):
             content = pages.review_tab(ctx)
         elif tab == 'discussion':
             content = pages.discussion_tab(ctx)
+        elif tab == 'barter':
+            content = pages.barter_tab(ctx)
         elif tab == 'activity':
             content = pages.activity_tab(ctx)
         else:  # schedule
@@ -364,7 +370,7 @@ class Handler(BaseHTTPRequestHandler):
                     week = get('week')
                     back = '/calendar?week=' + str(week_start(date.fromisoformat(week))) if week else '/calendar'
                     return self.redirect(back, 'Jadwal dihapus.')
-                m = re.fullmatch(r'/p/(\d+)/(task/add|task/edit|task/status|task/delete|balance|review/add|comment|meeting|deadline)', path)
+                m = re.fullmatch(r'/p/(\d+)/(task/add|task/edit|task/status|task/delete|balance|review/add|comment|barter/create|barter/respond|meeting|deadline)', path)
                 if not m:
                     return self.error_page(404, 'Halaman tidak ditemukan', 'Alamat ini tidak tersedia.')
                 p = self.project(db, int(m[1]))
@@ -543,13 +549,105 @@ class Handler(BaseHTTPRequestHandler):
             add_activity(d, 'Diskusi', f'Mengirim pesan baru di ruang diskusi.', actor=mine)
             dest += '/discussion'
             msg = 'Pesan terkirim.'
+        elif action == 'barter/create':
+            offered_id = get('offered_task_id')
+            requested_id = get('requested_task_id')
+            reason = get('reason')
+            assert_valid(offered_id and requested_id and offered_id != requested_id and len(reason) <= 240,
+                         'Pilih dua tugas berbeda dan alasan maksimal 240 karakter.')
+            offered = next((t for t in d['tasks'] if t['id'] == offered_id), None)
+            requested = next((t for t in d['tasks'] if t['id'] == requested_id), None)
+            assert_valid(offered is not None and requested is not None, 'Tugas tidak ditemukan.')
+            assert_valid(offered['pic'] == mine, 'Kamu hanya bisa menawarkan tugas milikmu sendiri.')
+            assert_valid(requested['pic'] != mine and requested['pic'] in names,
+                         'Pilih tugas milik rekan tim lain untuk ditukar.')
+            assert_valid(offered.get('status') != 'Done' and requested.get('status') != 'Done',
+                         'Tugas yang sudah selesai (Done) tidak dapat dibarter.')
+            barters = d.setdefault('barters', [])
+            dup = any(
+                b.get('status') == 'pending'
+                and {b.get('offered_task_id'), b.get('requested_task_id')} == {offered_id, requested_id}
+                for b in barters
+            )
+            assert_valid(not dup, 'Sudah ada penawaran barter aktif untuk pasangan tugas ini.')
+            receiver = requested['pic']
+            barters.insert(0, {
+                'id': new_id('br'),
+                'sender': mine,
+                'receiver': receiver,
+                'offered_task_id': offered_id,
+                'offered_title': offered['title'],
+                'offered_score': calc_task_score(offered),
+                'requested_task_id': requested_id,
+                'requested_title': requested['title'],
+                'requested_score': calc_task_score(requested),
+                'reason': reason,
+                'status': 'pending',
+                'created_at': datetime.now().strftime('%d-%m-%Y %H:%M'),
+                'resolved_at': None,
+            })
+            add_activity(
+                d, 'Barter Tugas',
+                f'Menawarkan barter "{offered["title"]}" dengan "{requested["title"]}" milik {ui.display_name(receiver)}.',
+                actor=mine,
+            )
+            dest += '/barter'
+            msg = f'Penawaran barter dikirim ke {ui.display_name(receiver)}.'
+        elif action == 'barter/respond':
+            barter_id = get('id')
+            decision = get('decision')
+            assert_valid(decision in ('accept', 'reject', 'cancel'), 'Aksi barter tidak valid.')
+            barters = d.setdefault('barters', [])
+            b = next((x for x in barters if x.get('id') == barter_id), None)
+            assert_valid(b is not None and b.get('status') == 'pending',
+                         'Penawaran barter tidak ditemukan atau sudah diproses.')
+            now_str = datetime.now().strftime('%d-%m-%Y %H:%M')
+            if decision == 'cancel':
+                assert_valid(b['sender'] == mine or owner, 'Hanya pengirim atau owner yang dapat membatalkan.')
+                b['status'] = 'cancelled'
+                b['resolved_at'] = now_str
+                add_activity(d, 'Barter Tugas', f'Membatalkan penawaran barter "{b["offered_title"]}" ⇄ "{b["requested_title"]}".', actor=mine)
+                msg = 'Penawaran barter dibatalkan.'
+            elif decision == 'reject':
+                assert_valid(b['receiver'] == mine or owner, 'Hanya penerima atau owner yang dapat menolak.')
+                b['status'] = 'rejected'
+                b['resolved_at'] = now_str
+                add_activity(d, 'Barter Tugas', f'Menolak penawaran barter "{b["offered_title"]}" ⇄ "{b["requested_title"]}".', actor=mine)
+                msg = 'Penawaran barter ditolak.'
+            else:  # accept
+                assert_valid(b['receiver'] == mine or owner, 'Hanya penerima atau owner yang dapat menyetujui.')
+                offered = next((t for t in d['tasks'] if t['id'] == b['offered_task_id']), None)
+                requested = next((t for t in d['tasks'] if t['id'] == b['requested_task_id']), None)
+                assert_valid(
+                    offered is not None and requested is not None
+                    and offered.get('status') != 'Done' and requested.get('status') != 'Done'
+                    and offered.get('pic') == b['sender'] and requested.get('pic') == b['receiver'],
+                    'Tugas sudah berubah atau selesai sehingga barter tidak dapat diselesaikan.',
+                )
+                offered['pic'], requested['pic'] = b['receiver'], b['sender']
+                b['status'] = 'accepted'
+                b['resolved_at'] = now_str
+                # Batalkan tawaran pending lain yang melibatkan salah satu tugas yang baru ditukar
+                swapped_ids = {offered['id'], requested['id']}
+                for other in barters:
+                    if other['id'] != b['id'] and other.get('status') == 'pending':
+                        if other.get('offered_task_id') in swapped_ids or other.get('requested_task_id') in swapped_ids:
+                            other['status'] = 'cancelled'
+                            other['resolved_at'] = now_str
+                add_activity(
+                    d, 'Barter Diterima',
+                    f'Barter disetujui: "{offered["title"]}" → {ui.display_name(b["receiver"])} & "{requested["title"]}" → {ui.display_name(b["sender"])}.',
+                    actor=mine,
+                )
+                msg = 'Barter diterima! PIC kedua tugas otomatis ditukar.'
+            dest += '/barter'
         elif action == 'deadline':
             assert_valid(owner, 'Hanya owner dapat mengubah deadline project')
             deadline = date.fromisoformat(get('deadline')).isoformat()
             db.execute('UPDATE projects SET deadline=? WHERE id=?', (deadline, pid))
             add_activity(d, 'Ubah Deadline', f'Deadline project diubah ke {deadline}.', actor=mine)
             # Kembali ke tab yang sedang dibuka (hanya tab yang dikenal).
-            if get('tab') in ('/tasks', '/team', '/fairness', '/schedule', '/discussion', '/review', '/activity'):
+            if get('tab') in ('/tasks', '/team', '/fairness', '/schedule', '/discussion', '/barter', '/review', '/activity'):
                 dest += get('tab')
             msg = 'Deadline project diperbarui.'
         elif action == 'meeting':

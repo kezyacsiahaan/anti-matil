@@ -9,7 +9,7 @@ DAYS = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu']
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,capacity REAL NOT NULL DEFAULT 10,cat_name TEXT NOT NULL DEFAULT 'Cungpruy',cat_color TEXT NOT NULL DEFAULT 'oren');
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL REFERENCES users(id),expires INTEGER NOT NULL,csrf TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY,title TEXT NOT NULL,course TEXT NOT NULL,description TEXT NOT NULL,deadline TEXT NOT NULL,owner INTEGER NOT NULL REFERENCES users(id),code TEXT UNIQUE NOT NULL,state TEXT NOT NULL DEFAULT '{"tasks":[],"reviews":[],"comments":[],"activity_log":[]}');
+CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY,title TEXT NOT NULL,course TEXT NOT NULL,description TEXT NOT NULL,deadline TEXT NOT NULL,owner INTEGER NOT NULL REFERENCES users(id),code TEXT UNIQUE NOT NULL,state TEXT NOT NULL DEFAULT '{"tasks":[],"reviews":[],"comments":[],"activity_log":[],"barters":[]}');
 CREATE TABLE IF NOT EXISTS members(pid INTEGER REFERENCES projects(id),uid INTEGER REFERENCES users(id),PRIMARY KEY(pid,uid));
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,uid INTEGER REFERENCES users(id),title TEXT NOT NULL,category TEXT NOT NULL,day INTEGER NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,on_date TEXT, pid INTEGER REFERENCES projects(id));
 CREATE TABLE IF NOT EXISTS availability(uid INTEGER REFERENCES users(id),week TEXT NOT NULL,PRIMARY KEY(uid,week));
@@ -74,8 +74,9 @@ def project_data(db,p):
         'reviews': state.get('reviews', []),
         'comments': state.get('comments', []),
         'activity_log': state.get('activity_log', []),
+        'barters': state.get('barters', []),
         'busy_blocks': [],
     }
 
 def save_project(db,pid,data):
-    db.execute('UPDATE projects SET state=? WHERE id=?',(json.dumps({k:data.get(k,[]) for k in ('tasks','reviews','comments','activity_log')},ensure_ascii=False),pid))
+    db.execute('UPDATE projects SET state=? WHERE id=?',(json.dumps({k:data.get(k,[]) for k in ('tasks','reviews','comments','activity_log','barters')},ensure_ascii=False),pid))

@@ -14,7 +14,7 @@ from ui import (e, icon, badge, button, link_button, field, select, textarea, hi
                 progress, ring, empty_state, modal, open_button, page_header, avatar, avatar_stack,
                 display_name, format_date, relative_deadline, deadline_tone, tip, table)
 from workspace import DAYS, clock
-from logic import get_fairness_status
+from logic import calc_task_score, get_fairness_status
 
 EVENT_CATEGORIES = ['Kuliah', 'Praktikum', 'Organisasi', 'Internship', 'Meeting', 'Personal', 'Lainnya']
 TASK_STATUSES = ['To Do', 'In Progress', 'Done']
@@ -623,8 +623,9 @@ def settings_page(user, form):
 
 PROJECT_TABS = [('overview', '', 'layout', 'Overview'), ('tasks', '/tasks', 'check-square', 'Tasks'),
                 ('team', '/team', 'users', 'Members'), ('fairness', '/fairness', 'scale', 'Fairness'),
-                ('schedule', '/schedule', 'grid', 'Schedule'), ('discussion', '/discussion', 'message', 'Discussion'),
-                ('review', '/review', 'star', 'Peer Review'), ('activity', '/activity', 'clock', 'Activity Log')]
+                ('barter', '/barter', 'repeat', 'Barter'), ('schedule', '/schedule', 'grid', 'Schedule'),
+                ('discussion', '/discussion', 'message', 'Discussion'), ('review', '/review', 'star', 'Peer Review'),
+                ('activity', '/activity', 'clock', 'Activity Log')]
 
 
 def project_shell(ctx, tab, content):
@@ -1224,9 +1225,139 @@ ACTIVITY_TONES = {
     'Auto-Balance': 'warning',
     'Peer Review': 'accent',
     'Diskusi': 'neutral',
+    'Barter Tugas': 'info',
+    'Barter Diterima': 'success',
     'Ubah Deadline': 'warning',
     'Jadwalkan Rapat': 'success',
 }
+
+
+# --- Barter Tugas ------------------------------------------------------------------
+
+BARTER_STATUS_META = {
+    'pending': ('Menunggu', 'warning'),
+    'accepted': ('Diterima', 'success'),
+    'rejected': ('Ditolak', 'danger'),
+    'cancelled': ('Dibatalkan', 'neutral'),
+}
+
+
+def barter_tab(ctx):
+    d, mine, base, owner = ctx['d'], ctx['mine'], ctx['base'], ctx['owner']
+    active_tasks = [t for t in d['tasks'] if t.get('status') != 'Done']
+    my_tasks = [t for t in active_tasks if t.get('pic') == mine]
+    other_tasks = [t for t in active_tasks if t.get('pic') != mine]
+    barters = d.get('barters', [])
+
+    incoming_pending = [b for b in barters if b.get('status') == 'pending' and b.get('receiver') == mine]
+    if incoming_pending:
+        say = ui.cat_say([f'Meow! Ada {len(incoming_pending)} tawaran barter masuk untukmu. Cek dan putuskan di bawah ya!'], 'warn', 'star')
+    elif barters:
+        say = ui.cat_say(['Barter tugas bikin tim bisa tukar pekerjaan sesuai keahlian tanpa nunggu owner!'], 'ok')
+    else:
+        say = ui.cat_say(['Meow~ Mau tukar tugas sama teman satu tim? Ajukan barter di sebelah kiri ya!'], 'ok')
+
+    if my_tasks and other_tasks:
+        my_opts = [
+            (t['id'], f'{t["title"]} ({ui.hours(t["hours"])}j · {t["difficulty"]} · skor {calc_task_score(t):g})')
+            for t in my_tasks
+        ]
+        other_opts = [
+            (t['id'], f'{display_name(t["pic"])} — {t["title"]} ({ui.hours(t["hours"])}j · {t["difficulty"]} · skor {calc_task_score(t):g})')
+            for t in other_tasks
+        ]
+        form_body = ctx['form'](
+            base + '/barter/create',
+            select('Tugas milikmu yang ditawarkan', 'offered_task_id', my_opts) +
+            select('Tugas rekan tim yang diinginkan', 'requested_task_id', other_opts) +
+            textarea('Alasan singkat (opsional)', 'reason', '', 'maxlength="240" placeholder="Misal: Aku lebih nyaman pegang desain UI, kamu lebih kuat backend"') +
+            '<p class="hint">Hanya tugas aktif (To Do / In Progress) yang dapat dibarter. Jika disetujui penerima, PIC kedua tugas otomatis ditukar.</p>' +
+            f'<div class="form-actions">{button("Kirim penawaran barter", "primary", "repeat")}</div>',
+        )
+    elif len(d['members']) < 2:
+        form_body = empty_state('users', 'Belum ada rekan tim',
+                                'Undang minimal 1 teman kelompok terlebih dahulu untuk bisa saling bertukar tugas.',
+                                open_button('modal-invite', 'Undang anggota', 'secondary', 'link'))
+    else:
+        reason_text = ('Kamu belum memiliki tugas aktif untuk ditawarkan.' if not my_tasks
+                       else 'Belum ada tugas aktif milik anggota lain yang bisa ditukar.')
+        form_body = empty_state('repeat', 'Belum bisa mengajukan barter', reason_text,
+                                link_button('Lihat tab Tasks', base + '/tasks', 'secondary', 'check-square'))
+
+    offer_card = card('Ajukan barter tugas', form_body,
+                      subtitle='Tukar tugas secara sukarela sesuai minat, keahlian, dan kesibukan.',
+                      icon_name='repeat')
+
+    if barters:
+        items = ''
+        for b in barters[:50]:
+            st = b.get('status', 'pending')
+            st_label, st_tone = BARTER_STATUS_META.get(st, ('Menunggu', 'neutral'))
+            off_sc = float(b.get('offered_score', 0))
+            req_sc = float(b.get('requested_score', 0))
+            diff_sc = round(abs(off_sc - req_sc), 2)
+            fair_pill = (badge('Skor setara', 'success') if diff_sc == 0
+                         else badge(f'Selisih skor {diff_sc:g}', 'info' if diff_sc <= 3 else 'warning'))
+            reason_html = f'<p class="barter-reason">&ldquo;{e(b["reason"])}&rdquo;</p>' if b.get('reason') else ''
+
+            actions = ''
+            if st == 'pending':
+                btns = ''
+                if b.get('receiver') == mine or owner:
+                    btns += ctx['form'](
+                        base + '/barter/respond',
+                        hidden('id', b['id']) + hidden('decision', 'accept') +
+                        button('Terima & tukar', 'primary', 'check', 'data-confirm="Terima barter dan tukar PIC kedua tugas ini?"'),
+                        cls='inline-form',
+                    )
+                    btns += ctx['form'](
+                        base + '/barter/respond',
+                        hidden('id', b['id']) + hidden('decision', 'reject') +
+                        button('Tolak', 'danger-ghost', 'x'),
+                        cls='inline-form',
+                    )
+                if b.get('sender') == mine:
+                    btns += ctx['form'](
+                        base + '/barter/respond',
+                        hidden('id', b['id']) + hidden('decision', 'cancel') +
+                        button('Batalkan', 'ghost', 'x'),
+                        cls='inline-form',
+                    )
+                if btns:
+                    actions = f'<div class="barter-actions">{btns}</div>'
+
+            items += (
+                f'<li class="barter-item is-{e(st)}">'
+                f'<div class="barter-head">'
+                f'<div class="barter-head-left">{badge(st_label, st_tone)}{fair_pill}</div>'
+                f'<span class="meta">{e(b.get("created_at", ""))}</span>'
+                f'</div>'
+                f'<div class="barter-swap">'
+                f'<div class="barter-side">'
+                f'<span class="person">{avatar(b["sender"], "xs")}<strong>{e(display_name(b["sender"]))}</strong></span>'
+                f'<div class="barter-task-title">{e(b.get("offered_title", "-"))}</div>'
+                f'<span class="meta">Skor {off_sc:g}</span>'
+                f'</div>'
+                f'<span class="barter-arrow">{icon("repeat", 18)}</span>'
+                f'<div class="barter-side">'
+                f'<span class="person">{avatar(b["receiver"], "xs")}<strong>{e(display_name(b["receiver"]))}</strong></span>'
+                f'<div class="barter-task-title">{e(b.get("requested_title", "-"))}</div>'
+                f'<span class="meta">Skor {req_sc:g}</span>'
+                f'</div>'
+                f'</div>'
+                f'{reason_html}{actions}'
+                f'</li>'
+            )
+        list_body = f'<ul class="barter-list">{items}</ul>'
+    else:
+        list_body = empty_state('repeat', 'Belum ada penawaran barter',
+                                'Semua penawaran tukar tugas antaranggota akan tampil di sini.')
+
+    list_card = card('Daftar penawaran barter', list_body,
+                     subtitle='Penerima (atau owner) dapat menyetujui atau menolak penawaran yang masuk.',
+                     icon_name='scale')
+
+    return say + f'<div class="barter-grid">{offer_card}{list_card}</div>'
 
 
 def activity_tab(ctx):
